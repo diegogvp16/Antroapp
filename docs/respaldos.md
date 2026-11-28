@@ -48,7 +48,16 @@ restaurar en el mismo proyecto reemplaza la base actual por la del respaldo
 
 ### Opción B: respaldo lógico propio (si el plan no restaura a proyecto nuevo)
 
-Con las herramientas de Postgres instaladas (`pg_dump` y `psql`, versión 17):
+**Desde el 28/11/2026 hay herramienta sin `pg_dump`**:
+- `scripts/respaldar-base.mjs` deja la base completa cifrada (AES-256-GCM) en `backups/base-<fecha>-<origen>.antroresp`. Trae `public`, las cuentas de `auth` con sus hashes de contraseña, los registros de `storage`, las secuencias y el esquema.
+- `scripts/respaldo-a-sql.mjs` lo verifica y lo convierte en `.sql` para un proyecto nuevo.
+- `scripts/respaldo-semanal.ps1` lo programa cada semana.
+
+Uso, programación, copia externa, prueba en dev y restauración:
+**`docs/recuperacion.md`, sección 7**. Contra producción lo corre Diego
+(`--produccion`); todavía no se ha corrido.
+
+Alternativa con las herramientas de Postgres instaladas (`pg_dump` y `psql`, versión 17):
 
 ```bash
 # Respaldo (solo lectura sobre producción)
