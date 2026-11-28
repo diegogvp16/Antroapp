@@ -19,6 +19,7 @@ import {
 import { VerificacionesPendientes } from "@/components/verificaciones-pendientes";
 import { ErroresRecientes } from "@/components/errores-recientes";
 import { mensualidadActiva } from "@/lib/mensualidad/bandera";
+import { bajaClientesActiva } from "@/lib/retencion";
 import type { Club } from "@/types";
 import { EnlaceRevisionRps } from "@/components/fraude/enlace-revision-rps";
 
@@ -388,6 +389,11 @@ export default function AdminPage() {
             Funciones en prueba
           </Button>
           <Button variant="outline" className="h-10" render={<Link href="/admin/contactos" />} nativeButton={false}>Contactos de antros</Button>
+          {bajaClientesActiva() && (
+            <Button variant="outline" className="h-10" render={<Link href="/admin/retencion" />} nativeButton={false}>
+              Baja de clientes y plazos
+            </Button>
+          )}
         </div>
 
         <VerificacionesPendientes onCambio={fetchClubs} />
