@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { clienteServicio, hashTexto, ipDe } from "@/lib/supabase/servicio";
+import { clienteServicio, hashTexto, hashesTexto, ipDe } from "@/lib/supabase/servicio";
 import { captchaActivo, modoCaptcha } from "@/lib/captcha";
 import { DOCUMENTOS_LEGALES, VERSION_LEGAL, legalesActivos } from "@/lib/legal/version";
 import { verificarTurnstile } from "@/lib/captcha-servidor";
@@ -77,13 +77,14 @@ export async function POST(request: Request) {
   // 2. Límite por IP.
   const admin = clienteServicio();
   const ipHash = hashTexto(ip);
+  // Se cuenta también con la huella anterior mientras se cambia la pimienta
+  // (docs/hashes-con-sal.md); sin ventana de cambio es un solo valor (eq).
+  const ipHashes = hashesTexto(ip);
   // Primero se anota el intento y después se cuenta (con él incluido): así
   // varias peticiones al mismo tiempo no pasan todas con "0 intentos".
   await admin.from("registro_intentos").insert({ ip_hash: ipHash, tipo: d.tipo, degradado });
-  const { count, error: errCuenta } = await admin
-    .from("registro_intentos")
-    .select("id", { count: "exact", head: true })
-    .eq("ip_hash", ipHash)
+  const qCuenta = admin.from("registro_intentos").select("id", { count: "exact", head: true });
+  const { count, error: errCuenta } = await (ipHashes.length === 1 ? qCuenta.eq("ip_hash", ipHash) : qCuenta.in("ip_hash", ipHashes))
     .gte("creado_en", new Date(Date.now() - 3_600_000).toISOString());
   if (errCuenta) {
     console.error("registro: contar intentos", errCuenta.code);

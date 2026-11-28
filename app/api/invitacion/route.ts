@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clienteServicio, hashTexto, ipDe } from "@/lib/supabase/servicio";
+import { clienteServicio, hashTexto, hashesTexto, ipDe } from "@/lib/supabase/servicio";
 import { registrarError } from "@/lib/log";
 import { ACEPTACIONES_POR_IP_HORA, CONSULTAS_POR_IP_HORA, esquemaAceptar } from "@/lib/domain/invitaciones";
 
@@ -50,12 +50,13 @@ export async function POST(request: Request) {
     // 1) Límite por IP: primero se anota y luego se cuenta (con este), para
     //    que varias peticiones al mismo tiempo no pasen todas.
     const svc = clienteServicio();
+    //    Huella actual al guardar; también la anterior al contar mientras se
+    //    cambia la pimienta (docs/hashes-con-sal.md).
     const ipHash = hashTexto(ipDe(request));
+    const ipHashes = hashesTexto(ipDe(request));
     await svc.from("invitacion_intentos").insert({ ip_hash: ipHash, accion: d.accion });
-    const { count, error: errCuenta } = await svc
-      .from("invitacion_intentos")
-      .select("id", { count: "exact", head: true })
-      .eq("ip_hash", ipHash)
+    const qCuenta = svc.from("invitacion_intentos").select("id", { count: "exact", head: true });
+    const { count, error: errCuenta } = await (ipHashes.length === 1 ? qCuenta.eq("ip_hash", ipHash) : qCuenta.in("ip_hash", ipHashes))
       .eq("accion", d.accion)
       .gte("creado_en", new Date(Date.now() - 3_600_000).toISOString());
     if (errCuenta) {

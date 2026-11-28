@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { clienteServicio, hashTexto, ipDe } from "@/lib/supabase/servicio";
+import { clienteServicio, hashTexto, hashesTexto, ipDe } from "@/lib/supabase/servicio";
 import { registrarError } from "@/lib/log";
 import { revisarPicoErrores } from "@/lib/alertas";
 import { rutaSinParametros, sinDatosPersonales } from "@/lib/domain/sanitizar";
@@ -30,11 +30,12 @@ export async function POST(request: Request) {
   if (!mensaje) return NextResponse.json({ ok: false }, { status: 400 });
 
   const admin = clienteServicio();
+  // Huella actual al guardar; también la anterior al contar mientras se
+  // cambia la pimienta (docs/hashes-con-sal.md). Sin ventana, un solo valor.
   const ipHash = hashTexto(ipDe(request));
-  const { count } = await admin
-    .from("app_errores")
-    .select("id", { count: "exact", head: true })
-    .eq("ip_hash", ipHash)
+  const ipHashes = hashesTexto(ipDe(request));
+  const qCuenta = admin.from("app_errores").select("id", { count: "exact", head: true });
+  const { count } = await (ipHashes.length === 1 ? qCuenta.eq("ip_hash", ipHash) : qCuenta.in("ip_hash", ipHashes))
     .gte("creado_en", new Date(Date.now() - VENTANA_MS).toISOString());
   if ((count ?? 0) >= MAX_POR_IP) return NextResponse.json({ ok: false }, { status: 429 });
 

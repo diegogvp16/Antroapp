@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { clienteServicio, hashTexto, ipDe } from "@/lib/supabase/servicio";
+import { clienteServicio, hashTexto, hashesTexto, ipDe } from "@/lib/supabase/servicio";
 import {
   MAX_FALLOS_POR_CORREO,
   MAX_FALLOS_POR_CORREO_E_IP,
@@ -26,7 +26,8 @@ import {
 // desde esa IP (estricto), de ese correo desde cualquier IP (holgado) y de
 // esa IP, inicia la sesión con las cookies de servidor (que el cliente
 // del navegador ya lee) y registra el resultado. Nunca guarda la contraseña;
-// correo e IP se guardan como hash.
+// correo e IP se guardan como huella (hashTexto: sha256, o HMAC con
+// HASH_PIMIENTA si está definida).
 //
 // Esto limita los formularios de la app. Quien llame a Supabase Auth directo
 // con la anon key se salta esta ruta: para eso están los límites por IP y el
@@ -71,14 +72,21 @@ export async function POST(request: Request) {
   const maxCorreoIp = degradado ? DEGRADADO_MAX_FALLOS_POR_CORREO_E_IP : MAX_FALLOS_POR_CORREO_E_IP;
 
   const admin = clienteServicio();
+  // Se guarda con la huella actual; se compara también con la anterior
+  // mientras se cambia la pimienta (docs/hashes-con-sal.md). Sin ventana de
+  // cambio son un solo valor y la consulta es la de siempre (eq).
   const emailHash = hashTexto(email);
   const ipHash = hashTexto(ipDe(request));
+  const emailHashes = hashesTexto(email);
+  const ipHashes = hashesTexto(ipDe(request));
   const desde = new Date(Date.now() - VENTANA_MINUTOS * 60_000).toISOString();
 
+  const qCorreo = admin.from("login_intentos").select("exito, creado_en, ip_hash");
+  const qIp = admin.from("login_intentos").select("exito, creado_en");
   const [porCorreo, porIp] = await Promise.all([
-    admin.from("login_intentos").select("exito, creado_en, ip_hash").eq("email_hash", emailHash)
+    (emailHashes.length === 1 ? qCorreo.eq("email_hash", emailHash) : qCorreo.in("email_hash", emailHashes))
       .gte("creado_en", desde).order("creado_en", { ascending: false }).limit(50),
-    admin.from("login_intentos").select("exito, creado_en").eq("ip_hash", ipHash)
+    (ipHashes.length === 1 ? qIp.eq("ip_hash", ipHash) : qIp.in("ip_hash", ipHashes))
       .gte("creado_en", desde).order("creado_en", { ascending: false }).limit(100),
   ]);
   if (porCorreo.error || porIp.error) {
@@ -91,7 +99,7 @@ export async function POST(request: Request) {
     minutosDeBloqueo(((porIp.data ?? []) as Intento[]).filter((i) => !i.exito), maxIp),
   );
   const fallosParCorreoIp = fallosDesdeUltimoExito(
-    ((porCorreo.data ?? []) as (Intento & { ip_hash: string })[]).filter((i) => i.ip_hash === ipHash),
+    ((porCorreo.data ?? []) as (Intento & { ip_hash: string })[]).filter((i) => ipHashes.includes(i.ip_hash)),
   );
   const bloqueoTotal = Math.max(bloqueo, minutosDeBloqueo(fallosParCorreoIp, maxCorreoIp));
   if (bloqueoTotal > 0) {
