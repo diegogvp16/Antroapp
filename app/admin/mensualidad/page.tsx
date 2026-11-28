@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 // (bandera NEXT_PUBLIC_MENSUALIDAD). Los planes guardan el id del precio de
 // Stripe; el precio se define EN STRIPE (no se inventa aquí).
 
-type Fila = { id: string; nombre: string; suscripcion_activa: boolean; sus: { estado: EstadoMensualidad; periodo_fin: string | null; gracia_hasta: string | null; plan: string | null } | null };
+type Fila = { id: string; nombre: string; suscripcion_activa: boolean; sus: { estado: EstadoMensualidad; periodo_fin: string | null; gracia_hasta: string | null; plan: string | null; precioSinPlan: string | null } | null };
 type Plan = { id: string; clave: string; nombre: string; stripe_price_id: string; monto_centavos: number | null; dias_gracia: number; activo: boolean };
 
 const fecha = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short" });
@@ -37,7 +37,7 @@ export default function MensualidadAdminPage() {
     const supabase = createClient();
     const [c, s, p] = await Promise.all([
       supabase.from("clubs").select("id, nombre, suscripcion_activa").order("nombre"),
-      supabase.from("suscripciones").select("club_id, estado, periodo_fin, gracia_hasta, planes(nombre)"),
+      supabase.from("suscripciones").select("club_id, estado, periodo_fin, gracia_hasta, stripe_price_id, precio_desconocido, planes(nombre)"),
       supabase.from("planes").select("id, clave, nombre, stripe_price_id, monto_centavos, dias_gracia, activo").order("creado_en"),
     ]);
     if (c.error || s.error || p.error) {
@@ -50,7 +50,19 @@ export default function MensualidadAdminPage() {
         .map((club) => {
           const x = porClub.get(club.id);
           const plan = x?.planes as unknown as { nombre: string } | null;
-          return { ...club, sus: x ? { estado: x.estado as EstadoMensualidad, periodo_fin: x.periodo_fin, gracia_hasta: x.gracia_hasta, plan: plan?.nombre ?? null } : null };
+          return {
+            ...club,
+            sus: x
+              ? {
+                  estado: x.estado as EstadoMensualidad,
+                  periodo_fin: x.periodo_fin,
+                  gracia_hasta: x.gracia_hasta,
+                  plan: plan?.nombre ?? null,
+                  // Stripe cobra un precio que no es de ningún plan (sql/post-junta-6/20).
+                  precioSinPlan: x.precio_desconocido ? (x.stripe_price_id as string | null) : null,
+                }
+              : null,
+          };
         })
         .sort((a, b) => ORDEN[a.sus?.estado ?? "sin_suscripcion"] - ORDEN[b.sus?.estado ?? "sin_suscripcion"]),
     );
@@ -139,11 +151,18 @@ export default function MensualidadAdminPage() {
                     <span className="flex min-w-0 flex-col">
                       <span className="font-medium">{f.nombre}</span>
                       <span className="text-xs text-muted-foreground">
-                        {f.sus?.plan ?? "Sin plan"}
+                        {f.sus?.precioSinPlan ? "Plan desconocido" : (f.sus?.plan ?? "Sin plan")}
                         {e === "activa" && f.sus?.periodo_fin ? ` · cobra el ${fecha.format(new Date(f.sus.periodo_fin))}` : ""}
                         {e === "en_gracia" && f.sus?.gracia_hasta ? ` · gracia hasta el ${fecha.format(new Date(f.sus.gracia_hasta))}` : ""}
                         {` · ${f.suscripcion_activa ? "publicado" : "no publicado"}`}
                       </span>
+                      {f.sus?.precioSinPlan && (
+                        <span className="break-all text-xs text-status-err">
+                          {planes.some((p) => p.stripe_price_id === f.sus?.precioSinPlan)
+                            ? `El precio ${f.sus.precioSinPlan} ya está dado de alta: se liga con el siguiente aviso de Stripe.`
+                            : `Stripe cobra un precio que no es de ningún plan (${f.sus.precioSinPlan}). Dalo de alta abajo.`}
+                        </span>
+                      )}
                     </span>
                     <Badge variant={TONO_ESTADO[e]}>{ETIQUETA_ESTADO[e]}</Badge>
                   </li>

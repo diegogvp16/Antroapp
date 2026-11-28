@@ -7,7 +7,9 @@
 //   vencida         → terminó la gracia sin pago; deja de mostrarse al
 //                     público (puerta, caja y reportes SIGUEN funcionando).
 //   cancelada       → canceló la suscripción; igual que vencida.
-//   sin_suscripcion → nunca se suscribió (o el primer pago no se completó).
+//   sin_suscripcion → nunca se suscribió (o el primer pago no se completó:
+//                     un incomplete_expired sin ningún pago previo vuelve
+//                     aquí, así un antro de cortesía no pierde su publicación).
 //
 // Nunca un bloqueo repentino en plena noche: la gracia siempre termina a las
 // 08:00 (corte de la noche operativa) en la zona del antro, y quien quita la
@@ -18,8 +20,11 @@ export type EstadoMensualidad = "activa" | "en_gracia" | "vencida" | "cancelada"
 
 export const HORA_CORTE = 8;
 
-// status de una suscripción de Stripe → estado del antro.
-export function estadoDesdeStripe(statusStripe: string, graciaHasta: Date | null, ahora: Date): EstadoMensualidad {
+// status de una suscripción de Stripe → estado del antro. `huboPago`: si el
+// antro ya pagó alguna vez (suscripciones.primer_pago_en). Sin pago previo,
+// un final (canceled, incomplete_expired) no es «cancelada»: el antro vuelve
+// a como estaba (sql/post-junta-6/20).
+export function estadoDesdeStripe(statusStripe: string, graciaHasta: Date | null, ahora: Date, huboPago = true): EstadoMensualidad {
   switch (statusStripe) {
     case "active":
     case "trialing":
@@ -30,7 +35,7 @@ export function estadoDesdeStripe(statusStripe: string, graciaHasta: Date | null
       return graciaHasta && ahora.getTime() < graciaHasta.getTime() ? "en_gracia" : "vencida";
     case "canceled":
     case "incomplete_expired":
-      return "cancelada";
+      return huboPago ? "cancelada" : "sin_suscripcion";
     default:
       // incomplete: el primer pago todavía no se completa.
       return "sin_suscripcion";
@@ -42,7 +47,15 @@ export function quedaPublicado(estado: EstadoMensualidad): boolean {
   return estado === "activa" || estado === "en_gracia";
 }
 
-// Instante de "fecha HH:00" en una zona horaria (sin librerías).
+// ¿La suscripción sigue viva en Stripe con un cobro pendiente? (vencida o en
+// gracia con past_due, unpaid o paused). Entonces no se contrata otra (el
+// checkout responde 409): se paga la factura pendiente o se actualiza la
+// tarjeta en el portal de Stripe.
+export function pagoPendienteEnStripe(estado: EstadoMensualidad, estadoStripe: string | null | undefined): boolean {
+  return (estado === "vencida" || estado === "en_gracia") && (estadoStripe === "past_due" || estadoStripe === "unpaid" || estadoStripe === "paused");
+}
+
+// Instante de "fecha HH:00"en una zona horaria (sin librerías).
 export function instanteLocal(fechaISO: string, hora: number, zona: string): Date {
   const [a, m, d] = fechaISO.split("-").map(Number);
   const supuesto = Date.UTC(a, m - 1, d, hora, 0, 0);

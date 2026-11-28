@@ -27,7 +27,8 @@ const { createClient } = requerir("@supabase/supabase-js");
 const Stripe = requerir("stripe");
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const svc = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, opts);
-const SIN = "http://localhost:3001";
+// Servidor con la bandera apagada (y sin CRON_SECRET): 3001 o --sin=URL.
+const SIN = (process.argv.find((a) => a.startsWith("--sin="))?.slice(6) ?? "http://localhost:3001").replace(/\/$/, "");
 const CON = (process.argv.find((a) => a.startsWith("--con="))?.slice(6) ?? "http://localhost:3003").replace(/\/$/, "");
 const SECRETO = process.env.STRIPE_WEBHOOK_SECRET;
 const CRON = process.env.CRON_SECRET;

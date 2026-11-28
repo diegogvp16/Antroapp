@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { mensualidadActiva } from "@/lib/mensualidad/bandera";
-import { ETIQUETA_ESTADO, TONO_ESTADO, type EstadoMensualidad } from "@/lib/domain/mensualidad";
+import { ETIQUETA_ESTADO, TONO_ESTADO, pagoPendienteEnStripe, type EstadoMensualidad } from "@/lib/domain/mensualidad";
 import { formatearCentavos } from "@/lib/domain/caja";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 // Mensualidad del antro (bandera NEXT_PUBLIC_MENSUALIDAD). El dueño ve su
@@ -23,6 +23,8 @@ type Suscripcion = {
   gracia_hasta: string | null;
   cancelar_al_final: boolean;
   plan_id: string | null;
+  estado_stripe: string | null;
+  precio_desconocido: boolean;
 };
 type Pago = { id: string; monto_centavos: number; moneda: string; estado: string; periodo_inicio: string | null; periodo_fin: string | null; url_factura: string | null; creado_en: string };
 
@@ -62,7 +64,7 @@ export default function MensualidadDuenoPage() {
     }
     setClub(c);
     const [s, p, h] = await Promise.all([
-      supabase.from("suscripciones").select("estado, periodo_fin, gracia_hasta, cancelar_al_final, plan_id").eq("club_id", c.id).maybeSingle(),
+      supabase.from("suscripciones").select("estado, periodo_fin, gracia_hasta, cancelar_al_final, plan_id, estado_stripe, precio_desconocido").eq("club_id", c.id).maybeSingle(),
       supabase.from("planes").select("id, nombre, descripcion, monto_centavos, moneda, dias_gracia").eq("activo", true).order("monto_centavos"),
       supabase.from("pagos_mensualidad").select("id, monto_centavos, moneda, estado, periodo_inicio, periodo_fin, url_factura, creado_en").eq("club_id", c.id).order("creado_en", { ascending: false }).limit(24),
     ]);
@@ -107,7 +109,11 @@ export default function MensualidadDuenoPage() {
 
   const estado: EstadoMensualidad = sus?.estado ?? "sin_suscripcion";
   const plan = planes.find((p) => p.id === sus?.plan_id) ?? null;
-  const puedeSuscribirse = estado === "sin_suscripcion" || estado === "vencida" || estado === "cancelada";
+  // Vencida pero viva en Stripe (past_due/unpaid): no se ofrece «Suscribirme»
+  // (el checkout respondería 409); se paga la factura pendiente o en el portal.
+  const pendiente = pagoPendienteEnStripe(estado, sus?.estado_stripe);
+  const facturaPendiente = pendiente ? (pagos.find((p) => p.estado === "fallido" && p.url_factura) ?? null) : null;
+  const puedeSuscribirse = (estado === "sin_suscripcion" || estado === "vencida" || estado === "cancelada") && !pendiente;
 
   return (
     <div className="flex flex-1 flex-col items-center px-4 py-8 sm:px-6">
@@ -158,11 +164,33 @@ export default function MensualidadDuenoPage() {
                     tu tarjeta en «Administrar pago».
                   </p>
                 )}
-                {(estado === "vencida" || estado === "cancelada") && (
+                {estado === "vencida" && pendiente && (
+                  <p className="text-sm">
+                    Terminó tu periodo de gracia sin pago, así que tu antro sale del catálogo para los clientes y tus RPs no pueden crear reservas nuevas.{" "}
+                    <strong>La puerta, la caja y tus reportes siguen funcionando.</strong> Tu suscripción sigue abierta en Stripe: paga la factura pendiente o
+                    actualiza tu tarjeta en «Administrar pago». En cuanto Stripe cobre, tu antro vuelve a mostrarse.
+                  </p>
+                )}
+                {((estado === "vencida" && !pendiente) || estado === "cancelada") && (
                   <p className="text-sm">
                     Tu antro ya no se muestra a los clientes. <strong>La puerta, la caja y tus reportes siguen funcionando.</strong> Suscríbete para volver a
                     publicarlo.
                   </p>
+                )}
+                {sus?.precio_desconocido && (
+                  <p role="status" className="text-sm text-status-warn">
+                    Stripe te está cobrando un plan que AntroApp todavía no tiene registrado. Ya le avisamos al equipo; tu suscripción sigue igual.
+                  </p>
+                )}
+                {facturaPendiente?.url_factura && (
+                  <a
+                    href={facturaPendiente.url_factura}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonVariants({ className: "h-10 self-start" })}
+                  >
+                    Pagar factura pendiente ({formatearCentavos(facturaPendiente.monto_centavos)})
+                  </a>
                 )}
                 {estado === "sin_suscripcion" && <p className="text-sm text-muted-foreground">Elige un plan para publicar tu antro.</p>}
                 {sus && estado !== "sin_suscripcion" && (

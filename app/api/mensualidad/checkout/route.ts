@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { clienteServicio } from "@/lib/supabase/servicio";
 import { stripeServidor } from "@/lib/mensualidad/stripe";
 import { autorizarMensualidad, origenDe } from "@/lib/mensualidad/autorizar";
+import { pagoPendienteEnStripe } from "@/lib/domain/mensualidad";
 
 // Abre Stripe Checkout para suscribir un antro a un plan. Solo el dueño del
 // antro (o el admin). El estado NO se cambia aquí: lo pone el webhook cuando
@@ -20,9 +21,14 @@ export async function POST(request: Request) {
   const svc = clienteServicio();
   const { data: plan } = await svc.from("planes").select("id, stripe_price_id, activo").eq("id", String(cuerpo.plan_id ?? "")).maybeSingle();
   if (!plan || !plan.activo) return NextResponse.json({ error: "Ese plan no está disponible." }, { status: 400 });
-  const { data: sus } = await svc.from("suscripciones").select("stripe_customer_id, estado").eq("club_id", quien.club.id).maybeSingle();
+  const { data: sus } = await svc.from("suscripciones").select("stripe_customer_id, estado, estado_stripe").eq("club_id", quien.club.id).maybeSingle();
   if (sus && (sus.estado === "activa" || sus.estado === "en_gracia")) {
     return NextResponse.json({ error: "Este antro ya tiene una suscripción. Usa «Administrar pago»." }, { status: 409 });
+  }
+  // Vencida pero viva en Stripe (past_due/unpaid): no se contrata otra; se
+  // paga la factura pendiente o se cambia la tarjeta en el portal.
+  if (sus && pagoPendienteEnStripe(sus.estado, sus.estado_stripe)) {
+    return NextResponse.json({ error: "Tu suscripción tiene un pago pendiente en Stripe: págalo en «Administrar pago» o con la factura pendiente de tu historial." }, { status: 409 });
   }
 
   try {

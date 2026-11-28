@@ -15,6 +15,13 @@
 //      de prorrateo, precio que no es de ningún plan.
 //   4. Cancelación al final del periodo: cancel_at_period_end, reactivación,
 //      customer.subscription.deleted al terminar el periodo y lo que ve el dueño.
+//   5. Arreglos de la noche 7 (sql/post-junta-6/20): cortesía que intenta
+//      pagar y no termina, vencida con la suscripción viva en Stripe, RPs de un
+//      antro vencido o cancelado, precio que no es de ningún plan. Los demás
+//      recorridos ya revisan su parte (RP bloqueado en 1 y 4, precio en 3).
+//      Con --pantalla y PLAYWRIGHT_DESDE, además capturas a 390×844 de
+//      /dueno/mensualidad, /rp/panel y /admin/mensualidad (con las mismas
+//      galletas de sesión, sin logins de más), en screenshots-mensualidad-n7/.
 //
 // Los eventos se arman con la forma de la API 2026-10-28.endive (la de
 // stripe@23.1.0: periodo en los items, la suscripción de la factura en
@@ -35,7 +42,8 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { verificarEnvDev } from "../db/conexion.mjs";
+import { conectarDevEscritura, verificarEnvDev } from "../db/conexion.mjs";
+import { estadoDesdeStripe, pagoPendienteEnStripe } from "../../lib/domain/mensualidad.ts";
 
 const env = verificarEnvDev();
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -56,6 +64,7 @@ if (!SECRETO || !CRON) {
   console.log("Faltan STRIPE_WEBHOOK_SECRET y CRON_SECRET (los mismos que el servidor).");
   process.exit(1);
 }
+const PANTALLA = process.argv.includes("--pantalla");
 const cred = JSON.parse(readFileSync(path.join(RAIZ, "backups/dev-credenciales.json"), "utf8"));
 const firmador = new Stripe("sk_test_solo_para_firmar");
 
@@ -215,6 +224,45 @@ async function clienteReserva(cliente, club, zona) {
   });
   return !r.error;
 }
+// Un RP del antro intenta crear una reserva (lo mismo que /rp/panel).
+async function rpReserva(rp, club, fecha) {
+  const qr = `antro-${randomUUID()}`;
+  const r = await rp.c.from("reservations").insert({ cliente_nombre: "MensRec RP", cliente_telefono: "5533333333", rp_id: rp.id, club_id: club, source: "rp", fecha, personas: 2, status: "pendiente", qr_code: qr });
+  return { ok: !r.error, error: r.error, qr };
+}
+const AVISO_RP = /no está recibiendo reservas nuevas por ahora/;
+// Capturas a 390×844 con la galleta de sesión que ya se tiene (sin otro login).
+let navegador = null;
+const CARPETA_CAPTURAS = path.join(RAIZ, "screenshots-mensualidad-n7"); // ignorada por .gitignore (/screenshots-*/)
+async function capturar(nombre, galleta, ruta, revisarPagina) {
+  try {
+    if (!navegador) {
+      const { pathToFileURL } = await import("node:url");
+      const { mkdirSync } = await import("node:fs");
+      if (!process.env.PLAYWRIGHT_DESDE) throw new Error("falta PLAYWRIGHT_DESDE");
+      const { chromium } = await import(pathToFileURL(path.join(process.env.PLAYWRIGHT_DESDE, "node_modules", "playwright", "index.mjs")).href);
+      navegador = await chromium.launch();
+      mkdirSync(CARPETA_CAPTURAS, { recursive: true });
+    }
+    const ctx = await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const host = new URL(CON).hostname;
+    await ctx.addCookies(galleta.split("; ").filter(Boolean).map((par) => {
+      const i = par.indexOf("=");
+      return { name: par.slice(0, i), value: par.slice(i + 1), domain: host, path: "/" };
+    }));
+    const pg = await ctx.newPage();
+    await pg.goto(CON + ruta, { waitUntil: "networkidle", timeout: 60000 });
+    await pg.waitForTimeout(1500);
+    await revisarPagina(pg);
+    await pg.screenshot({ path: path.join(CARPETA_CAPTURAS, `${nombre}.png`), fullPage: true });
+    await ctx.close();
+  } catch (e) {
+    revisar(false, `captura ${nombre}`, e?.message ?? String(e));
+  }
+}
+// Avisos de app_errores de esta corrida (los nombres de antro llevan el sufijo).
+const avisosPrecio = async () => (await svc.from("app_errores").select("mensaje").like("mensaje", `%${suf}%`)).data ?? [];
+
 // Lo que necesita el staff para operar: ver la caja, sus permisos y leer una reserva por su QR (puerta).
 async function staffOpera(staff, club, qr) {
   const ver = await staff.c.rpc("caja_puede_ver", { p_club_id: club });
@@ -274,6 +322,10 @@ try {
   revisar(okReserva, "activa: un cliente puede reservar");
   const { data: reservaPrevia } = await svc.from("reservations").select("qr_code").eq("club_id", c1).eq("cliente_id", cliente.id).limit(1).maybeSingle();
   const QR1 = reservaPrevia?.qr_code ?? null;
+  // Una reserva de RP de ESTA noche, hecha con el antro al corriente (para la puerta después).
+  const rpPrevia = await rpReserva(rp1, c1, noche(0, ZONA1));
+  revisar(rpPrevia.ok, "activa: un RP crea una reserva para esta noche", rpPrevia.error?.message);
+  const g1 = await galletas(dueno1.email);
 
   // Renovación que falla. Stripe: invoice.payment_failed (intento 1, con el
   // siguiente intento programado) y la suscripción pasa a past_due.
@@ -306,6 +358,7 @@ try {
   const r5 = await enviar(evento("invoice.payment_failed", f1(IN1, { intento: 5, siguiente: ahoraS() + 2 * DIA })));
   revisar(r5.status === 200 && (await publicado(c1)) === true && (await enCatalogo(c1)), "gracia vencida pero sin tarea diaria: un webhook NO lo despublica (nunca en plena noche)");
   revisar(await clienteReserva(cliente, c1, ZONA1), "…y mientras no corra la tarea diaria sigue recibiendo reservas");
+  revisar((await rpReserva(rp1, c1, noche(2, ZONA1))).ok, "…también de sus RPs (el RP se bloquea junto con el público, no antes)");
   let cr = await cron();
   s = await sus(c1);
   revisar(cr.status === 200 && s.estado === "vencida" && (await publicado(c1)) === false, "la tarea diaria (después del corte) → vencida y fuera del público", JSON.stringify(cr.cuerpo));
@@ -316,9 +369,34 @@ try {
   revisar(await staffOpera(staff1, c1, QR1), "vencida: el staff SIGUE operando (caja, permisos y puerta por QR)");
   dv = await duenoVe(dueno1, c1);
   revisar(dv.club && dv.sus?.estado === "vencida", "vencida: el dueño sigue entrando a su panel y ve «Vencida»");
-  const rpVencida = await rp1.c.from("reservations").insert({ cliente_nombre: "MensRec RP", cliente_telefono: "5533333333", rp_id: rp1.id, club_id: c1, source: "rp", fecha: noche(1, ZONA1), personas: 2, status: "pendiente", qr_code: `antro-${randomUUID()}` });
-  if (!rpVencida.error) anotar("vencida: un RP del antro SÍ puede seguir creando reservas (puede_ver_club lo deja por ser del club). La doc decía «deja de recibir reservas nuevas»: solo es cierto para el público.");
-  else revisar(false, "RP en antro vencido: comportamiento inesperado", rpVencida.error.message);
+  // Hallazgo 3 (arreglado): el RP ya no crea reservas nuevas; aviso P0001 que /rp/panel muestra tal cual.
+  const rpVencida = await rpReserva(rp1, c1, noche(1, ZONA1));
+  revisar(!rpVencida.ok && rpVencida.error?.code === "P0001" && AVISO_RP.test(rpVencida.error.message), "vencida: un RP del antro ya NO crea reservas nuevas (aviso claro de la base)", JSON.stringify(rpVencida.error));
+  revisar((await rp1.c.rpc("rp_reservas_pausadas")).data === true, "vencida: rp_reservas_pausadas() le avisa al panel del RP");
+  const esc = await staff1.c.rpc("puerta_escanear", { p_qr: rpPrevia.qr });
+  const conf = esc.error ? esc : await staff1.c.rpc("puerta_confirmar_entrada", { p_reservation_id: esc.data?.reservation_id ?? esc.data?.id ?? (await svc.from("reservations").select("id").eq("qr_code", rpPrevia.qr).single()).data?.id });
+  const { data: rpEntro } = await svc.from("reservations").select("status").eq("qr_code", rpPrevia.qr).maybeSingle();
+  revisar(!esc.error && !conf.error && rpEntro?.status === "usada", "vencida: la reserva de RP ya hecha entra por la puerta (escanear + confirmar)", esc.error?.message ?? conf.error?.message);
+  // Hallazgo 2 (arreglado): vencida con la suscripción viva en Stripe (past_due) → no «Suscribirme».
+  const sV = await sus(c1);
+  revisar(pagoPendienteEnStripe(sV.estado, sV.estado_stripe), "vencida con past_due: la pantalla sabe que hay un cobro pendiente en Stripe");
+  const ckV = await post("/api/mensualidad/checkout", { club_id: c1, plan_id: planA.id }, g1.galleta);
+  revisar(ckV.status === 409 && /pago pendiente/.test(ckV.cuerpo.error ?? ""), "vencida (past_due): el checkout responde 409 «pago pendiente» sin ir a Stripe", JSON.stringify(ckV));
+  if (PANTALLA) await capturar("vencida-dueno", g1.galleta, "/dueno/mensualidad", async (pg) => {
+    const texto = await pg.locator("body").innerText();
+    revisar(!/Suscribirme/.test(texto) && /Pagar factura pendiente/.test(texto) && /Administrar pago/.test(texto), "pantalla del dueño (vencida): sin «Suscribirme», con «Pagar factura pendiente» y «Administrar pago»");
+  });
+  if (PANTALLA) {
+    const gRp = await galletas(rp1.email);
+    await capturar("vencida-rp", gRp.galleta, "/rp/panel", async (pg) => {
+      const nueva = pg.getByRole("button", { name: /nueva reserva/i }).first();
+      if (await nueva.count()) await nueva.click();
+      await pg.getByText(AVISO_RP).first().waitFor({ timeout: 15000 }).catch(() => {});
+      const texto = await pg.locator("body").innerText();
+      const boton = pg.getByRole("button", { name: "Crear reserva" });
+      revisar(AVISO_RP.test(texto) && (await boton.count()) === 1 && (await boton.isDisabled()), "pantalla del RP (vencida): aviso y «Crear reserva» deshabilitado");
+    });
+  }
   const boleto = await anon.rpc("obtener_reserva_por_qr", { p_qr: QR1 });
   revisar(boleto.data?.[0]?.estado_boleto === "vigente" && boleto.data[0].club_direccion === null, "vencida: el boleto de una reserva previa sigue abriendo (sin dirección del antro)");
 
@@ -330,6 +408,7 @@ try {
   revisar((await publicado(c1)) === true && (await enCatalogo(c1)), "final A: vuelve al catálogo en ese momento (publicar sí lo hace el webhook)");
   pagos = (await pagosDe(c1)).filter((p) => p.stripe_invoice_id === IN1);
   revisar(pagos.length === 1 && pagos[0].estado === "pagado", "final A: la misma factura pasa de «falló» a «pagado»");
+  revisar((await rpReserva(rp1, c1, noche(3, ZONA1))).ok && (await rp1.c.rpc("rp_reservas_pausadas")).data === false, "final A: pagado, el RP vuelve a crear reservas");
 
   // Final B: otra renovación falla y se agotan los intentos con «marcar como unpaid».
   const IN1c = `in_rec1c${suf}`;
@@ -350,6 +429,8 @@ try {
   revisar((await sus(c1)).estado === "vencida" && (await publicado(c1)) === true, "final B: unpaid con la gracia ya vencida → «vencida», pero el webhook no lo despublica (espera a la tarea diaria)");
   await cron();
   revisar((await sus(c1)).estado === "vencida" && !(await enCatalogo(c1)), "final B: terminada la gracia, la tarea diaria lo vence y lo saca del público");
+  const ckU = await post("/api/mensualidad/checkout", { club_id: c1, plan_id: planA.id }, g1.galleta);
+  revisar(ckU.status === 409 && /pago pendiente/.test(ckU.cuerpo.error ?? ""), "final B: vencida con unpaid → checkout 409 «pago pendiente» (se paga la factura o en el portal)", JSON.stringify(ckU));
   // El dueño paga después la factura abierta (desde la factura de Stripe o el portal).
   await enviar(evento("invoice.paid", f1(IN1c, { status: "paid", pagado: 250000, intento: 5 })));
   await enviar(evento("customer.subscription.updated", s1("active", { latest: IN1c })));
@@ -372,7 +453,6 @@ try {
   await cron();
   revisar(!(await enCatalogo(c1)) && (await staffOpera(staff1, c1, QR1)), "final C: pasado el corte la tarea lo saca del público; la caja y la puerta siguen");
   // Se vuelve a suscribir: el checkout lo permite (llega hasta Stripe) y la suscripción nueva reemplaza a la cancelada.
-  const g1 = await galletas(dueno1.email);
   const ck1 = await post("/api/mensualidad/checkout", { club_id: c1, plan_id: planA.id }, g1.galleta);
   revisar(ck1.status === 502, "final C: cancelada → el dueño puede volver a suscribirse (checkout llega hasta Stripe)", JSON.stringify(ck1));
   const SUB1n = `sub_rec1n${suf}`;
@@ -495,10 +575,7 @@ try {
   await enviar(evento("customer.subscription.created", sc("incomplete")));
   await cron();
   revisar((await sus(cC))?.estado === "sin_suscripcion" && (await enCatalogo(cC)), "cortesía con un pago a medias (incomplete): sigue publicado");
-  await enviar(evento("customer.subscription.updated", sc("incomplete_expired")));
-  await svc.from("suscripciones").update({ gracia_hasta: new Date(Date.now() - 60_000).toISOString() }).eq("club_id", cC);
-  await cron();
-  if (!(await enCatalogo(cC))) anotar("un antro de CORTESÍA (publicado sin suscripción) cuyo primer pago expira (incomplete_expired → «cancelada») pierde la publicación en la siguiente tarea diaria, aunque nunca pagó ni debía. La doc dice que los antros sin suscripción «no se tocan».");
+  // Lo que sigue (el pago expira) está en el recorrido 5.
 
   // =====================================================================
   recorrido("3. Paso de plan");
@@ -532,11 +609,26 @@ try {
   const rX = await enviar(evento("customer.subscription.updated", s3("active", PRECIO_SUELTO)));
   s = await sus(c3);
   revisar(rX.cuerpo.resultado === "aplicado" && s.estado === "activa", "un precio que no es de ningún plan no rompe el webhook (sigue activa)");
-  if (s.plan_id === planB.id) anotar("un precio que no es de ningún plan NO se guarda: plan_id se queda en el plan anterior (Plan Grande) y el dueño y el admin ven ese nombre y ese monto aunque Stripe cobre otro. El price_id no se guarda en ningún lado.");
+  // Hallazgo 5, precio desconocido (arreglado): ya no conserva el plan anterior en silencio.
+  revisar(s.plan_id === null && s.stripe_price_id === PRECIO_SUELTO && s.precio_desconocido === true, "precio desconocido: se guarda el price_…, el antro queda SIN plan (no el anterior) y marcado", JSON.stringify({ plan: s.plan_id, precio: s.stripe_price_id, marca: s.precio_desconocido }));
+  const { data: evX } = await svc.from("stripe_eventos").select("procesado_en, error").like("id", `evt_rec${suf}%`).eq("tipo", "customer.subscription.updated").order("recibido_en", { ascending: false }).limit(1).maybeSingle();
+  revisar(!!evX?.procesado_en && !evX.error, "precio desconocido: el evento queda procesado (no se pierde ni se reintenta)");
+  let avisos = (await avisosPrecio()).filter((a) => a.mensaje.includes(PRECIO_SUELTO));
+  revisar(avisos.length === 1 && /no es de ningún plan/.test(avisos[0].mensaje), "precio desconocido: aviso para el admin en app_errores («Errores recientes»)", JSON.stringify(avisos));
+  await enviar(evento("customer.subscription.updated", s3("active", PRECIO_SUELTO)));
+  avisos = (await avisosPrecio()).filter((a) => a.mensaje.includes(PRECIO_SUELTO));
+  revisar(avisos.length === 1, "el mismo precio desconocido otra vez: no repite el aviso");
+  const dX = await dueno3.c.from("suscripciones").select("precio_desconocido, plan_id").eq("club_id", c3).maybeSingle();
+  revisar(dX.data?.precio_desconocido === true && dX.data.plan_id === null, "el dueño lo ve en su pantalla (precio_desconocido, sin plan)");
+  if (PANTALLA) await capturar("precio-desconocido-admin", (await galletas(cred.usuarios.admin, cred.password)).galleta, "/admin/mensualidad", async (pg) => {
+    await pg.getByText(PRECIO_SUELTO).first().waitFor({ timeout: 15000 }).catch(() => {});
+    revisar(/no es de ningún plan/.test(await pg.locator("body").innerText()), "pantalla del admin: «Stripe cobra un precio que no es de ningún plan (price_…)»");
+  });
   // Downgrade de regreso a A y el plan B desactivado: la base lo liga aunque el plan esté inactivo.
   await admin.from("planes").update({ activo: false }).eq("id", planB.id);
   await enviar(evento("customer.subscription.updated", s3("active", PRECIO_B)));
   s = await sus(c3);
+  revisar(s.plan_id === planB.id && s.precio_desconocido === false && s.stripe_price_id === PRECIO_B, "vuelve a un precio que es de un plan: se liga a ese plan y se quita la marca");
   const planesActivos = (await dueno3.c.from("planes").select("id").eq("activo", true)).data ?? [];
   if (s.plan_id === planB.id && !planesActivos.some((p) => p.id === planB.id)) {
     anotar("si el plan está desactivado, el webhook lo liga igual (no revisa «activo»), pero /dueno/mensualidad solo carga planes activos: el dueño deja de ver el nombre de su plan.");
@@ -586,6 +678,7 @@ try {
   revisar(rTarde.cuerpo.resultado === "viejo" && (await sus(c4)).estado === "cancelada", "un «updated active» del mismo segundo que llega tarde no revive la cancelada");
   revisar((await publicado(c4)) === true && (await enCatalogo(c4)), "recién cancelada sigue en el catálogo hasta el corte");
   revisar(await clienteReserva(cliente, c4), "…y recibe reservas hasta el corte");
+  revisar((await rpReserva(rp4, c4, noche(8))).ok, "…también de sus RPs hasta el corte");
   const { data: res4 } = await svc.from("reservations").select("qr_code").eq("club_id", c4).eq("cliente_id", cliente.id).limit(1).maybeSingle();
   await cron();
   revisar(Date.parse(s.gracia_hasta) > Date.now() ? (await enCatalogo(c4)) : true, "la tarea diaria antes del corte no la quita");
@@ -596,8 +689,8 @@ try {
   revisar(await staffOpera(staff4, c4, res4?.qr_code), "cancelada: el staff sigue operando la caja y la puerta por QR");
   const b4 = await anon.rpc("obtener_reserva_por_qr", { p_qr: res4?.qr_code ?? "" });
   revisar(b4.data?.[0]?.estado_boleto === "vigente" && b4.data[0].club_direccion === null, "cancelada: el boleto previo abre, sin la dirección del antro");
-  const rp4res = await rp4.c.from("reservations").insert({ cliente_nombre: "MensRec RP", cliente_telefono: "5544444444", rp_id: rp4.id, club_id: c4, source: "rp", fecha: noche(9), personas: 2, status: "pendiente", qr_code: `antro-${randomUUID()}` });
-  if (!rp4res.error) anotar("cancelada: un RP del antro también sigue creando reservas.");
+  const rp4res = await rpReserva(rp4, c4, noche(9));
+  revisar(!rp4res.ok && rp4res.error?.code === "P0001" && AVISO_RP.test(rp4res.error.message), "cancelada, pasado el corte: un RP del antro ya NO crea reservas nuevas", JSON.stringify(rp4res.error));
   dv = await duenoVe(dueno4, c4);
   revisar(dv.club && dv.sus?.estado === "cancelada", "el dueño sigue entrando y ve «Cancelada» (con los planes para volver)");
   const g4 = await galletas(dueno4.email);
@@ -610,11 +703,64 @@ try {
   s = await sus(c4);
   revisar(s.estado === "activa" && s.stripe_subscription_id === SUB4b, "suscripción nueva con cancelación programada por fecha (cancel_at): activa");
   if (s.cancelar_al_final === false) anotar("con cancel_at (fecha) y cancel_at_period_end=false la app NO marca cancelar_al_final: el dueño vería «Próximo cobro» en vez de «Se cancela el…». Revisar con llaves reales qué manda el portal.");
+
+  // =====================================================================
+  recorrido("5. Arreglos de la noche 7");
+  // =====================================================================
+  const ahora7 = new Date();
+  revisar(estadoDesdeStripe("incomplete_expired", null, ahora7, false) === "sin_suscripcion" && estadoDesdeStripe("canceled", null, ahora7, false) === "sin_suscripcion" && estadoDesdeStripe("canceled", null, ahora7) === "cancelada", "regla pura: sin pago previo, un final no es «Cancelada»");
+  revisar(pagoPendienteEnStripe("vencida", "unpaid") && pagoPendienteEnStripe("vencida", "past_due") && !pagoPendienteEnStripe("cancelada", "canceled") && !pagoPendienteEnStripe("sin_suscripcion", null), "regla pura: «pago pendiente en Stripe» solo con past_due/unpaid vivos");
+
+  // Hallazgo 1: el antro de cortesía del recorrido 2 (publicado por el admin,
+  // con un pago a medias) deja que el primer pago expire.
+  const rpC = await cuenta("rpC", "rp", cC);
+  await enviar(evento("customer.subscription.updated", sc("incomplete_expired")));
+  let sC = await sus(cC);
+  revisar(sC?.estado === "sin_suscripcion" && sC.gracia_hasta === null && sC.primer_pago_en === null, "cortesía, el primer pago expira (incomplete_expired) → «Sin suscripción», no «Cancelada»", JSON.stringify({ estado: sC?.estado, gracia: sC?.gracia_hasta }));
+  await cron();
+  revisar((await publicado(cC)) === true && (await enCatalogo(cC)), "…y la tarea diaria NO lo despublica: la cortesía se respeta");
+  revisar((await rpReserva(rpC, cC, noche(1))).ok && (await rpC.c.rpc("rp_reservas_pausadas")).data === false, "cortesía: sus RPs siguen creando reservas");
+  revisar(await clienteReserva(cliente, cC), "cortesía: el público también");
+  // Otro intento que se cancela antes de cobrarse (canceled sin pago).
+  const sc2 = (status) => suscripcion({ id: `sub_recC2${suf}`, customer: `cus_recC${suf}`, club: cC, status, price: PRECIO_A });
+  await enviar(evento("customer.subscription.created", sc2("incomplete")));
+  const rC2 = await enviar(evento("customer.subscription.deleted", sc2("canceled")));
+  await cron();
+  revisar(rC2.cuerpo.resultado === "aplicado" && (await sus(cC)).estado === "sin_suscripcion" && (await enCatalogo(cC)), "cortesía, un intento cancelado sin cobrarse: sigue «Sin suscripción» y publicado");
+  // Ahora sí paga (orden real de Checkout)…
+  const SUBc3 = `sub_recC3${suf}`;
+  const sc3 = (status, extra = {}) => suscripcion({ id: SUBc3, customer: `cus_recC${suf}`, club: cC, status, price: PRECIO_A, ...extra });
+  const fc3 = (id, extra = {}) => factura({ id, customer: `cus_recC${suf}`, sub: SUBc3, club: cC, ...extra });
+  await enviar(evento("customer.subscription.created", sc3("incomplete")));
+  await enviar(evento("invoice.paid", fc3(`in_recC3a${suf}`, { status: "paid", pagado: 250000, motivo: "subscription_create" })));
+  revisar(!!(await sus(cC)).primer_pago_en, "la factura pagada marca el primer pago aunque la suscripción siga «incomplete»");
+  await enviar(evento("customer.subscription.updated", sc3("active")));
+  revisar((await sus(cC)).estado === "activa" && (await enCatalogo(cC)), "…pagó: activa y publicado");
+  // …y luego deja de pagar: ahora sí aplican la gracia y el vencimiento normales.
+  const INc = `in_recC3b${suf}`;
+  await enviar(evento("invoice.payment_failed", fc3(INc, { intento: 1, siguiente: ahoraS() + 3 * DIA })));
+  await enviar(evento("customer.subscription.updated", sc3("past_due", { latest: INc })));
+  sC = await sus(cC);
+  const diasC = (Date.parse(sC.gracia_hasta) - Date.now()) / 864e5;
+  revisar(sC.estado === "en_gracia" && diasC > 6.9 && diasC < 8.1, `ya pagó y deja de pagar: gracia normal de 7 días (${diasC.toFixed(2)})`);
+  await svc.from("suscripciones").update({ gracia_hasta: new Date(Date.now() - 60_000).toISOString() }).eq("club_id", cC);
+  await cron();
+  revisar((await sus(cC)).estado === "vencida" && !(await enCatalogo(cC)), "terminada la gracia, la tarea diaria lo vence y lo saca del público (ya no es cortesía)");
+  const rpCv = await rpReserva(rpC, cC, noche(2));
+  revisar(!rpCv.ok && rpCv.error?.code === "P0001", "…y sus RPs ya no crean reservas nuevas");
+  // Un intento nuevo que expira DESPUÉS de haber pagado sí es «Cancelada».
+  await enviar(evento("customer.subscription.deleted", sc3("canceled", { canceledAt: ahoraS(), endedAt: ahoraS() })));
+  const SUBc4 = `sub_recC4${suf}`;
+  await enviar(evento("customer.subscription.created", { ...sc3("incomplete"), id: SUBc4 }));
+  await enviar(evento("customer.subscription.updated", { ...sc3("incomplete_expired"), id: SUBc4 }));
+  revisar((await sus(cC)).estado === "cancelada", "con un pago previo, un intento nuevo que expira queda «Cancelada» (no recupera la cortesía)");
 } catch (e) {
   revisar(false, "error inesperado: " + (e?.stack ?? e?.message ?? e));
 } finally {
   // ---------- Limpieza (solo dev) ----------
+  if (navegador) await navegador.close().catch(() => {});
   await svc.from("stripe_eventos").delete().like("id", `evt_rec${suf}%`);
+  await svc.from("app_errores").delete().like("mensaje", `%${suf}%`);
   if (archivos.length) await svc.storage.from("verificacion-docs").remove(archivos);
   if (clubs.length) {
     await svc.from("reservations").delete().in("club_id", clubs);
@@ -624,6 +770,22 @@ try {
     await svc.from("verificacion_documentos").delete().in("club_id", clubs);
   }
   await svc.from("reservations").delete().like("cliente_nombre", "MensRec%");
+  // La entrada por la puerta (recorrido 1) deja caja_eventos, que el trigger
+  // caja_sin_borrar no deja borrar salvo como postgres con la marca de pruebas.
+  if (clubs.length) {
+    const db = await conectarDevEscritura();
+    try {
+      await db.q("begin");
+      await db.q("set local antroapp.borrado_pruebas = 'on'");
+      await db.q("delete from public.caja_eventos where club_id = any($1::uuid[])", [clubs]);
+      await db.q("commit");
+    } catch (e) {
+      await db.q("rollback").catch(() => {});
+      console.log("Limpieza de caja_eventos: " + e.message);
+    } finally {
+      await db.fin();
+    }
+  }
   await svc.from("planes").delete().like("clave", `%-${suf}`);
   if (ids.length) await svc.from("profiles").delete().in("id", ids);
   if (clubs.length) {
@@ -635,8 +797,9 @@ try {
   const quedanUsuarios = ((await svc.auth.admin.listUsers({ perPage: 1000 })).data?.users ?? []).filter((u) => (u.email ?? "").includes(suf)).length;
   const quedanEventos = ((await svc.from("stripe_eventos").select("id").like("id", `evt_rec${suf}%`)).data ?? []).length;
   const quedanPlanes = ((await svc.from("planes").select("id").like("clave", `%-${suf}`)).data ?? []).length;
-  const quedan = quedanClubs + quedanUsuarios + quedanEventos + quedanPlanes;
-  console.log(quedan === 0 ? "\nLimpieza: no quedó nada de la prueba." : `\nLimpieza: QUEDARON ${quedanClubs} antros, ${quedanUsuarios} cuentas, ${quedanEventos} eventos y ${quedanPlanes} planes.`);
+  const quedanAvisos = (await avisosPrecio()).length;
+  const quedan = quedanClubs + quedanUsuarios + quedanEventos + quedanPlanes + quedanAvisos;
+  console.log(quedan === 0 ? "\nLimpieza: no quedó nada de la prueba." : `\nLimpieza: QUEDARON ${quedanClubs} antros, ${quedanUsuarios} cuentas, ${quedanEventos} eventos, ${quedanPlanes} planes y ${quedanAvisos} avisos.`);
 
   console.log("\nResumen por recorrido:");
   let total = 0, malos = 0;

@@ -6,6 +6,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { createClient } from "@/lib/supabase/client";
 import { cerrarSesionDadoDeBaja } from "@/lib/cuenta-dada-de-baja";
 import { legalesActivos } from "@/lib/legal/version";
+import { mensualidadActiva } from "@/lib/mensualidad/bandera";
 import { aceptoVersionVigente } from "@/lib/legal/aceptaciones";
 import { AceptarLegales } from "@/components/legal/aceptar-legales";
 import { Button } from "@/components/ui/button";
@@ -163,6 +164,9 @@ export default function RpPanelPage() {
   const [reserva, setReserva] = useState<ReservaResumen | null>(null);
   const [versionReservas, setVersionReservas] = useState(0);
   const [mostrarNueva, setMostrarNueva] = useState(false);
+  // Mensualidad vencida o cancelada (bandera NEXT_PUBLIC_MENSUALIDAD): la base
+  // rechaza reservas nuevas de RP (sql/post-junta-6/20); aquí solo se avisa antes.
+  const [reservasPausadas, setReservasPausadas] = useState(false);
 
   const minDate = nocheOperativaMexico(); // noche en curso (corte 08:00)
 
@@ -207,6 +211,11 @@ export default function RpPanelPage() {
       let modoActual: "reserva" | "dia" = "reserva";
 
       if (profile.club_id) {
+        if (mensualidadActiva()) {
+          const { data: pausadas, error: pausaError } = await supabase.rpc("rp_reservas_pausadas");
+          if (pausaError) console.error("Error revisando la mensualidad del antro:", pausaError.code);
+          setReservasPausadas(pausadas === true);
+        }
         const { data: club, error: clubError } = await supabase
           .from("clubs")
           .select("nombre, pago_rp_modo")
@@ -715,6 +724,12 @@ export default function RpPanelPage() {
                     Crea una reserva a nombre de tu cliente.
                   </CardDescription>
                 </CardHeader>
+                {reservasPausadas && (
+                  <p role="status" className="mx-6 rounded-lg border border-status-warn/40 bg-status-warn/10 p-3 text-sm">
+                    Este antro no está recibiendo reservas nuevas por ahora (la mensualidad está vencida). Avísale al gerente o al dueño. Las reservas que
+                    ya hiciste siguen valiendo.
+                  </p>
+                )}
                 <CardContent className="px-6 pb-6">
                   <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                     <div className="flex flex-col gap-1.5">
@@ -763,7 +778,7 @@ export default function RpPanelPage() {
                       type="submit"
                       size="lg"
                       className="mt-2 h-14 w-full text-base"
-                      disabled={submitting}
+                      disabled={submitting || reservasPausadas}
                     >
                       {submitting ? "Creando..." : "Crear reserva"}
                     </Button>

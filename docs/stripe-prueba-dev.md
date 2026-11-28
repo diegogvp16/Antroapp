@@ -26,9 +26,14 @@ cliente), planes, eventos, documentos de verificación y reservas, y los borra
 al terminar (revisa que no quede nada). No toca `mensualidad_real` ni ninguna
 bandera.
 
-La existente necesita además el servidor apagado en 3001 (sin
-`CRON_SECRET`):
-`node scripts/dev/probar-mensualidad.mjs --con=http://localhost:3043`.
+La existente necesita además un servidor con la bandera apagada y sin
+`CRON_SECRET` (3001, u otro puerto con `--sin=`):
+`node scripts/dev/probar-mensualidad.mjs --con=http://localhost:3043 [--sin=http://localhost:3052]`.
+
+Con `--pantalla` y `PLAYWRIGHT_DESDE=<carpeta con node_modules/playwright>`,
+la prueba nueva además abre `/dueno/mensualidad`, `/rp/panel` y
+`/admin/mensualidad` a 390×844 con las mismas galletas de sesión (sin logins
+de más) y deja las capturas en `screenshots-mensualidad-n7/` (ignorada por Git).
 
 ## Qué cubría ya y qué se agregó
 
@@ -38,6 +43,7 @@ La existente necesita además el servidor apagado en 3001 (sin
 | Reglas puras | `estadoDesdeStripe`, `finDeGracia` (CDMX y Tijuana), lectura de las dos formas de la API | — |
 | Alta y pago | Un club insertado a mano: `checkout.session.completed`, `subscription.created` active, `invoice.paid` | **Alta de punta a punta por la ruta real** (`/api/admin/alta-club`), contraseña temporal (403 en el pago) → cambio por `/api/auth/cambiar-contrasena`, verificación (documentos → revisión → aprobación del admin), planes visibles, portal sin suscripción (400), plan desactivado (400), checkout hasta Stripe, eventos **en el orden real de Checkout** (`incomplete` → `invoice.paid` + `invoice.payment_succeeded` → `active` → `checkout.session.completed` al final), público y reservas sin cuenta, segundo checkout (409), vista de `/admin/mensualidad` |
 | Cobro fallido | Un `invoice.payment_failed` y un `past_due`, gracia de 7 días a las 08:00, reintento que no recorre la gracia | **Smart Retries completos**: intentos 1–5 de la misma factura (`attempt_count`, `next_payment_attempt`), una sola fila en el historial; gracia en la **zona del antro calculada en la base** (Tijuana); tres finales: **se recupera**, **se agota → `unpaid`** (dentro y fuera de la gracia), **se agota → `canceled`** y vuelve a suscribirse |
+| Arreglos de la noche 7 | — | **Nuevo (recorrido 5 y partes de 1, 3 y 4)**: cortesía que no termina de pagar, vencida con pago pendiente (409 y pantalla), RP bloqueado en la base, precio desconocido; capturas con `--pantalla` |
 | Efecto en el acceso | Solo `suscripcion_activa` | En cada estado: **catálogo público** (anónimo, la consulta de `/cliente`), **reserva de cliente con sesión y sin cuenta**, **reserva de RP**, **caja y puerta del staff** (`caja_puede_ver`, `caja_mis_permisos`, reserva por QR), **panel del dueño** (RLS), **boleto** de una reserva previa |
 | «Nunca en plena noche» | Cancelada no se despublica antes del corte | Gracia vencida + webhook (`payment_failed`, `unpaid`) **no** despublica; solo la tarea diaria |
 | Paso de plan | — | **Nuevo**: `subscription.updated` con otro precio, prorrateo, gracia del plan nuevo, precio que no es de ningún plan, plan desactivado, dos items |
@@ -65,22 +71,58 @@ antro registrado»), así que el INSERT fallaba antes de llegar al candado. No
 es un error de la app: la prueba ahora usa un dueño sin antro. El candado
 sigue funcionando.
 
+**Resultados del 28/11/2026** (con los arreglos de la noche 7, SQL 20
+aplicado en dev, servidor con la bandera en 3051 y sin ella en 3052):
+
+| Prueba | Resultado |
+|---|---|
+| 1. Falla de pago con reintentos y acceso | **46/46** (+11: RP, puerta, 409, capturas) |
+| 2. Alta de un antro de punta a punta | **24/24** |
+| 3. Paso de plan | **13/13** (+7: precio desconocido) |
+| 4. Cancelación al final del periodo | **17/17** (+2: RP) |
+| 5. Arreglos de la noche 7 (nuevo) | **13/13** |
+| Total, `probar-mensualidad-recorridos.mjs --pantalla` | **113/113**, limpieza sin restos |
+| `probar-mensualidad.mjs` (existente) | **60/60** |
+
+La limpieza de la prueba nueva ahora también borra los `caja_eventos` que
+deja la entrada por la puerta (como `postgres` con
+`antroapp.borrado_pruebas`, igual que las pruebas de caja) y los avisos de
+`app_errores` de su corrida.
+
 Además de N/N, la prueba nueva imprime como `INFO` el comportamiento real
 que es riesgo o decisión (no cuenta como falla). Está abajo.
+
+## Arreglos de la noche 7 (28/11/2026, rama `post-junta-6`)
+
+Todo detrás de la bandera `NEXT_PUBLIC_MENSUALIDAD` (con ella apagada nadie
+escribe `suscripciones` y nada cambia). SQL:
+`sql/post-junta-6/20-mensualidad-hallazgos.sql` (rollback
+`20-mensualidad-hallazgos-rollback.sql`), **aplicado en dev**, no en
+producción. Va en el pase 2 **después** de `sql/post-junta/12` y es
+necesario si se enciende la bandera: `/dueno/mensualidad` y
+`/admin/mensualidad` ya leen sus columnas nuevas.
+
+| Hallazgo | Qué se hizo | Cómo se prueba |
+|---|---|---|
+| 1. Cortesía que intenta pagar | `suscripciones.primer_pago_en`: se marca la primera vez que la suscripción está vigente (`active`, `trialing`, `past_due`, `unpaid`) o llega una factura pagada (`mensualidad_marcar_pago`). Sin pago previo, `incomplete_expired` o `canceled` dejan el antro «Sin suscripción» (no «Cancelada») y la tarea diaria solo despublica antros que ya pagaron alguna vez. Si después paga y deja de pagar, gracia y vencimiento normales. | Recorrido 5: expira el primer pago → sigue publicado tras la tarea, RPs y público reservan; un intento cancelado sin cobrarse, igual; paga (factura pagada aún en `incomplete` ya marca el pago) → activa → deja de pagar → gracia de 7 días → vencida y fuera del público, RP bloqueado; un intento nuevo que expira después de haber pagado sí queda «Cancelada». |
+| 2. Vencida viva en Stripe | `/dueno/mensualidad`: con `past_due`/`unpaid` (`pagoPendienteEnStripe`) ya no muestra los planes ni «Suscribirme»; explica que la suscripción sigue abierta en Stripe y muestra «Pagar factura pendiente (monto)» (la `hosted_invoice_url` de la última factura fallida, si la hay) y «Administrar pago». El checkout responde **409 «pago pendiente»** sin ir a Stripe (antes llegaba a Stripe para enterarse). | Recorrido 1: vencida con `past_due` y con `unpaid` → 409; captura del dueño sin «Suscribirme». Cancelada sigue llegando a Stripe (502 con llave falsa). |
+| 3. RPs en antro vencido o cancelado | Trigger `reservations_mensualidad_rp` (BEFORE INSERT): una reserva `source = 'rp'` se rechaza con aviso P0001 («Este antro no está recibiendo reservas nuevas por ahora (la mensualidad está vencida). Avísale al gerente o al dueño.») cuando el antro **no está publicado** y la suscripción está vencida o cancelada, fuera de gracia y con un pago previo. Se bloquea junto con el público (después de la tarea diaria), nunca antes. `/rp/panel` lo muestra tal cual y, con la bandera, avisa antes con `rp_reservas_pausadas()` y deshabilita «Crear reserva». Solo INSERT: check-in, caja y reservas ya hechas siguen. | Recorridos 1, 4 y 5: antes de la tarea el RP reserva; después, P0001 con el aviso; la reserva de RP ya hecha entra por la puerta (`puerta_escanear` + `puerta_confirmar_entrada`); al pagar vuelve a reservar; cancelada pasado el corte, bloqueado; cortesía, nunca. Captura del panel del RP. |
+| 5a. Precio desconocido | La base guarda el `price_…` (`suscripciones.stripe_price_id`). Si no es de ningún plan: `plan_id` queda **nulo** (ya no se muestra el plan anterior), `precio_desconocido = true`, el evento se aplica igual (estado, periodo; gracia con los días del plan anterior o 7) y se registra **un** aviso en `app_errores` («Errores recientes» de /admin) por precio. Con `ALERTAS_CORREO`, además un correo. `/admin/mensualidad` muestra «Stripe cobra un precio que no es de ningún plan (price_…)»; el dueño ve «Stripe te está cobrando un plan que AntroApp todavía no tiene registrado». Al volver a un precio conocido se liga y se quita la marca. | Recorrido 3: marca, sin plan, evento procesado (`stripe_eventos.procesado_en`), un solo aviso aunque se repita, lo ve el dueño por RLS, captura del admin, vuelta a un plan. |
 
 ## Efecto en el acceso, por estado
 
 Medido con sesiones reales de cada rol (RLS de dev), no leyendo políticas.
+Actualizado con los arreglos de la noche 7.
 
 | Estado | Catálogo público | Reserva de cliente / sin cuenta | Reserva de RP | Caja y puerta (staff) | Panel del dueño | Boleto de una reserva previa |
 |---|---|---|---|---|---|---|
 | Activa | Sí | Sí | Sí | Sí | Sí | Completo |
 | En gracia (`past_due`, o `unpaid` con gracia vigente) | Sí, hasta las 08:00 del día en que termina la gracia | Sí | Sí | Sí | Sí, con la fecha y hora del corte | Completo |
 | Vencida, **antes** de la tarea diaria | Sí (el webhook no despublica) | Sí | Sí | Sí | Sí, «Vencida» | Completo |
-| Vencida, después de la tarea diaria | **No** | **No** («Este antro no está recibiendo reservas por ahora») | **Sí** | Sí | Sí | Abre, sin dirección ni políticas del antro |
+| Vencida, después de la tarea diaria | **No** | **No** («Este antro no está recibiendo reservas por ahora») | **No** (aviso P0001) | Sí (también la entrada de reservas de RP ya hechas) | Sí, con «Pagar factura pendiente» y «Administrar pago», sin planes | Abre, sin dirección ni políticas del antro |
 | Cancelada, antes del corte de las 08:00 | Sí | Sí | Sí | Sí | Sí, «Cancelada» (con el texto «ya no se muestra», ver hallazgo 4) | Completo |
-| Cancelada, después del corte y de la tarea | **No** | **No** | **Sí** | Sí | Sí, con los planes para volver | Abre, sin dirección |
-| Sin suscripción (nunca pagó) | Solo si el admin lo publicó (cortesía) | Igual que el catálogo | Sí | Sí | Sí | Según publicación |
+| Cancelada, después del corte y de la tarea | **No** | **No** | **No** (aviso P0001) | Sí | Sí, con los planes para volver | Abre, sin dirección |
+| Sin suscripción (nunca pagó, o su primer pago expiró o se canceló sin cobrarse) | Solo si el admin lo publicó (cortesía), y así se queda | Igual que el catálogo | Sí | Sí | Sí | Según publicación |
 
 Quién mueve cada cosa: el webhook **publica** (activa o en gracia) y la tarea
 diaria (`/api/cron/mensualidad`, 16:00 UTC) **vence y despublica**. Un antro
@@ -124,9 +166,9 @@ Stripe (portal con «Switch plans» o Dashboard) y la app solo lee lo que llega.
   siguiente cobro fallido usa los **días de gracia del plan nuevo**.
 - La factura de prorrateo (`billing_reason: subscription_update`) entra al
   historial con lo cobrado (`amount_paid`), como cualquier factura.
-- **Riesgo**: un precio que **no** es de ningún plan no se guarda. `plan_id`
-  se queda en el plan anterior y el dueño y el admin ven ese nombre y ese
-  monto aunque Stripe cobre otro. El `price_…` no se guarda en ningún lado.
+- ~~**Riesgo**: un precio que **no** es de ningún plan no se guarda.~~
+  **Arreglado el 28/11/2026** (arriba, 5a): se guarda el `price_…`, el antro
+  queda sin plan y marcado, y el admin recibe un aviso.
 - **Riesgo menor**: si el plan está desactivado, el webhook lo liga igual,
   pero `/dueno/mensualidad` solo carga planes activos y el dueño deja de ver
   el nombre de su plan.
@@ -137,8 +179,8 @@ Stripe (portal con «Switch plans» o Dashboard) y la app solo lee lo que llega.
 **Decisión de Diego** (no se construyó nada): mientras haya un solo plan,
 dejar «Switch plans» apagado en el portal (como ya dice la doc). Si se
 enciende, cada precio que ofrezca el portal tiene que estar dado de alta como
-plan, y conviene guardar el `price_…` en `suscripciones` y avisar al admin
-cuando llegue uno desconocido.
+plan. Desde el 28/11/2026 el `price_…` ya se guarda en `suscripciones` y un
+precio desconocido avisa al admin (5a).
 
 ## Recorrido 4: cancelación al final del periodo (comportamiento real)
 
@@ -162,28 +204,24 @@ cuando llegue uno desconocido.
 
 ## Lo que falla o falta (hallazgos)
 
-No se encontró un error de la app que contradiga su código o su doc al grado
-de arreglarlo esta noche; sí estos puntos, por gravedad:
+Del 27/11/2026, por gravedad. Los puntos 1, 2, 3 y el precio desconocido
+del 5 quedaron **arreglados el 28/11/2026** (sección «Arreglos de la noche 7»).
 
-1. **Antro de cortesía que intenta pagar** (medio): un antro publicado por el
-   admin sin suscripción, cuyo dueño empieza un pago que nunca se completa
-   (`incomplete` → `incomplete_expired`), queda «Cancelada» y la tarea diaria
-   **lo despublica**, aunque nunca debió pagar. Decisión: ¿la cortesía se
-   respeta mientras no haya un pago completado?
-2. **Vencida con la suscripción `unpaid` o `past_due` en Stripe** (medio,
-   por verificar con llaves reales): `/dueno/mensualidad` le ofrece
-   «Suscribirme», pero el checkout ve la suscripción viva en Stripe y responde
-   409 («Usa “Administrar pago”»). El camino real es pagar la factura
-   (enlace «Factura» del historial) o el portal. Conviene que la pantalla
-   diga eso en vez de mostrar los planes.
-3. **RPs en un antro vencido o cancelado** (bajo): siguen creando reservas
-   (la base deja a la gente del antro). La doc decía «deja de recibir
-   reservas nuevas»; ya dice «del público».
+1. ~~**Antro de cortesía que intenta pagar**~~ **Arreglado**: la cortesía se
+   respeta mientras no haya un pago completado.
+2. ~~**Vencida con la suscripción `unpaid` o `past_due` en Stripe**~~
+   **Arreglado**: la pantalla ya no ofrece «Suscribirme»; muestra la factura
+   pendiente y el portal, y el checkout responde 409 sin ir a Stripe. Falta
+   confirmar con llaves reales que la factura abierta se pueda pagar desde su
+   enlace (paso 2 de abajo).
+3. ~~**RPs en un antro vencido o cancelado**~~ **Arreglado**: no crean
+   reservas nuevas (en la base) una vez que el antro sale del público.
 4. **Texto de «Cancelada» antes del corte** (bajo): el dueño lee «Tu antro ya
    no se muestra a los clientes», pero se muestra hasta las 08:00. Arreglo
    propuesto: si `gracia_hasta` está en el futuro, «deja de mostrarse el
    <fecha y hora>».
-5. Paso de plan con precio desconocido, plan desactivado y dos items (arriba).
+5. Paso de plan: plan desactivado y dos items (arriba). El precio
+   desconocido quedó arreglado.
 6. Cancelación solo con `cancel_at` (arriba).
 7. La alerta de cobro fallido dice «Entró en periodo de gracia» en cada
    reintento (una por hora como máximo), aunque la gracia ya haya terminado.
@@ -241,13 +279,17 @@ Para avanzar el tiempo:
    Avanza a cada intento: el historial sigue con **una** fila «Falló». Avanza
    más allá de la gracia y corre la tarea:
    `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3043/api/cron/mensualidad`
-   → «Vencida» y fuera del catálogo. Revisa el hallazgo 2: «Suscribirme» debe
-   responder 409; paga desde «Factura» o el portal con `4242…` → «Activa».
+   → «Vencida» y fuera del catálogo. Revisa el hallazgo 2 (arreglado): la
+   pantalla no muestra «Suscribirme» sino «Pagar factura pendiente» y
+   «Administrar pago»; paga desde la factura o el portal con `4242…` →
+   «Activa». Confirma que el enlace de la factura abre una factura que se
+   puede pagar (la app guarda la `hosted_invoice_url` del `invoice.payment_failed`).
 3. **Paso de plan**: crea un segundo precio, dalo de alta en
    `/admin/mensualidad`, enciende «Switch plans» en el portal (solo para la
    prueba) y cambia de plan. Esperado: el nombre del plan cambia y aparece la
    factura del prorrateo. Prueba también con un precio que **no** esté dado de
-   alta: verás el plan anterior (riesgo de arriba). Por CLI:
+   alta: el antro queda «Plan desconocido» en `/admin/mensualidad`, con aviso
+   en «Errores recientes» (arreglado el 28/11/2026). Por CLI:
    `stripe subscriptions update sub_… -d "items[0][id]=si_…" -d "items[0][price]=price_…" -d proration_behavior=always_invoice`.
 4. **Cancelación al final del periodo**: cancela desde el portal. En la
    terminal de `stripe listen` revisa el `customer.subscription.updated`:
@@ -261,7 +303,8 @@ Para avanzar el tiempo:
    hasta el siguiente 08:00 (acorta la gracia).
 6. **3D Secure**: suscríbete con `…3155` y abandona el reto → la suscripción
    queda `incomplete` y, a las 23 horas (avanza el reloj), `incomplete_expired`.
-   Con un antro de cortesía verás el hallazgo 1.
+   Con un antro de cortesía (arreglado el 28/11/2026): queda «Sin
+   suscripción» y sigue publicado después de la tarea diaria.
 7. `stripe trigger invoice.payment_failed` (y similares) crean su propio
    cliente y suscripción, **sin** `club_id`: la app responde 200 con
    «ignorado». Sirven para revisar firma y forma, no los recorridos.

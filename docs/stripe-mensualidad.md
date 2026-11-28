@@ -35,15 +35,27 @@ producción salvo que pongas a propósito `STRIPE_PERMITIR_PRODUCCION=1`.
      (`/api/cron/mensualidad`, 16:00 UTC = 10:00 CDMX), después del corte.
    - Aun vencido, **la puerta, la caja, la nómina y los reportes siguen
      funcionando**. Solo deja de mostrarse al público y de recibir reservas
-     nuevas **del público** (clientes y sin cuenta). Los RPs del antro sí
-     pueden seguir apartando, y el boleto de una reserva previa sigue
-     abriendo (sin la dirección del antro). Tabla completa por estado en
-     `docs/stripe-prueba-dev.md`.
+     nuevas: ni del público (clientes y sin cuenta) ni de sus RPs (la base
+     les responde «Este antro no está recibiendo reservas nuevas por ahora»,
+     y `/rp/panel` lo avisa antes). Los RPs se bloquean al mismo tiempo que
+     el público, cuando la tarea diaria lo saca, nunca antes. Las reservas ya
+     hechas (también las de RP) entran por la puerta, y el boleto de una
+     reserva previa sigue abriendo (sin la dirección del antro). Tabla
+     completa por estado en `docs/stripe-prueba-dev.md`.
+   - Vencida con la suscripción viva en Stripe (`past_due` o `unpaid`):
+     `/dueno/mensualidad` no ofrece «Suscribirme» (no se contrata otra);
+     muestra «Pagar factura pendiente» y «Administrar pago».
 6. Los antros que ya existen **sin** suscripción no se tocan: la tarea
-   diaria solo despublica a los que tienen suscripción vencida o cancelada.
-   Ojo: si el dueño de un antro de cortesía empieza a pagar y ese primer pago
-   nunca se completa (`incomplete_expired`), queda «Cancelada» y la tarea
-   diaria **sí** lo despublica (hallazgo 1 de `docs/stripe-prueba-dev.md`).
+   diaria solo despublica a los que tienen suscripción vencida o cancelada
+   **y ya pagaron alguna vez**. Un antro de cortesía (publicado por el admin)
+   cuyo dueño empieza a pagar y no termina (`incomplete_expired`, o una
+   suscripción cancelada antes de cobrarse) queda «Sin suscripción» y
+   conserva su publicación. Si después paga y deja de pagar, aplican la gracia
+   y el vencimiento normales. Una prueba gratis (`trialing`) cuenta como
+   vigente: un antro de cortesía que empiece una prueba y la cancele pierde la
+   cortesía (hoy no hay pruebas; ver pregunta 2).
+   SQL: `sql/post-junta-6/20-mensualidad-hallazgos.sql` (pase 2, después de
+   `sql/post-junta/12`).
 7. Con el cobro real (`config_plataforma.mensualidad_real = true`) el dueño ya
    no puede activar la suscripción con el botón ni mandarla al crear un antro:
    solo el webhook y el admin la cambian (resuelve la deuda 2 de `CLAUDE.md`).
@@ -130,7 +142,9 @@ arriba a la derecha del Dashboard de Stripe.
 3. Deja **desactivado** «Switch plans» mientras haya un solo plan. Si lo
    activas, **cada** precio que ofrezca el portal tiene que estar dado de alta
    como plan en `/admin/mensualidad`: con un precio que no es de ningún plan,
-   la app sigue mostrando el plan anterior.
+   el antro queda «Plan desconocido» (el estado se sigue aplicando), el admin
+   ve el `price_…` en `/admin/mensualidad` y un aviso en «Errores recientes»,
+   y el dueño ve que su plan todavía no está registrado.
 4. **Business information**: nombre y enlaces a `/terminos` y `/privacidad`
    (cuando estén publicados).
 5. **Save**.
@@ -142,9 +156,10 @@ arriba a la derecha del Dashboard de Stripe.
 2. Reintentos: los que Stripe recomienda (Smart Retries).
 3. **If all retries fail**: **Mark the subscription as unpaid** (no
    «cancel»). La app trata `unpaid` como gracia o vencida, y si el dueño paga
-   después, vuelve sola a «activa». Para pagar, el dueño usa el enlace
-   «Factura» de su historial o «Administrar pago»: «Suscribirme» le responde
-   que ya tiene una suscripción, porque la `unpaid` sigue viva en Stripe.
+   después, vuelve sola a «activa». Para pagar, el dueño usa «Pagar factura
+   pendiente» o «Administrar pago» en `/dueno/mensualidad` (con la `unpaid`
+   viva en Stripe la pantalla ya no ofrece «Suscribirme», y el checkout
+   respondería 409).
    Con «cancel», la cancelación corta la gracia al siguiente 08:00.
 
 ## Pasos en Vercel
@@ -212,10 +227,11 @@ stripe listen --forward-to localhost:3043/api/stripe/webhook
 
 Pruebas automáticas sin llaves (firma, idempotencia, desorden, gracia, tarea
 diaria, RLS, candado): `node scripts/dev/probar-mensualidad.mjs` (60/60 el
-27/11/2026; instrucciones en su cabecera). Recorridos completos (reintentos
+28/11/2026; instrucciones en su cabecera). Recorridos completos (reintentos
 y acceso por estado, alta de punta a punta, paso de plan, cancelación al
-final del periodo): `node scripts/dev/probar-mensualidad-recorridos.mjs`
-(80/80). Qué cubre cada una y qué falta probar con llaves reales:
+final del periodo, cortesía, pago pendiente, RPs y precio desconocido):
+`node scripts/dev/probar-mensualidad-recorridos.mjs [--pantalla]`
+(113/113 el 28/11/2026). Qué cubre cada una y qué falta probar con llaves reales:
 `docs/stripe-prueba-dev.md`.
 
 ## Pasar a producción (cuando todo funcione en prueba)
@@ -238,5 +254,9 @@ final del periodo): `node scripts/dev/probar-mensualidad-recorridos.mjs`
 
 - Apagar: quita `NEXT_PUBLIC_MENSUALIDAD` (o `0`) y redeploy. La app vuelve al
   botón simulado. Ponle también `mensualidad_real = false` si estaba en true.
-- Base: `sql/post-junta/06-mensualidad-rollback.sql`. **Antes**, exporta
+- Solo los arreglos del 28/11/2026 (cortesía, RPs, precio desconocido):
+  `sql/post-junta-6/20-mensualidad-hallazgos-rollback.sql` (deja las dos
+  funciones como en `sql/post-junta/08`).
+- Base: primero el rollback de arriba y luego
+  `sql/post-junta/06-mensualidad-rollback.sql`. **Antes**, exporta
   `suscripciones` y `pagos_mensualidad` si ya hubo cobros reales.

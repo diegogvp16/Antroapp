@@ -90,6 +90,7 @@ async function aplicar(svc: SupabaseClient, ev: EventoStripe): Promise<Resultado
     // Compara y escribe con candado en la base (mensualidad_aplicar_suscripcion,
     // sql/post-junta/08): dos eventos simultáneos no se pisan, el más viejo no
     // gana y otra suscripción no cambia el estado de la vigente.
+    const { data: antes } = await svc.from("suscripciones").select("stripe_price_id, precio_desconocido").eq("club_id", club).maybeSingle();
     const { data: estado, error } = await svc.rpc("mensualidad_aplicar_suscripcion", {
       p_club: club,
       p_sub: s.id,
@@ -101,6 +102,18 @@ async function aplicar(svc: SupabaseClient, ev: EventoStripe): Promise<Resultado
       p_price: s.priceId,
     });
     if (error) throw new Error("suscripcion: " + error.code);
+    if (estado !== "viejo" && estado !== "otra" && s.priceId && !(antes?.precio_desconocido && antes.stripe_price_id === s.priceId)) {
+      // Precio que no es de ningún plan (sql/post-junta-6/20): la base ya
+      // guardó el price_…, dejó el antro sin plan y lo anotó en app_errores
+      // (la primera vez que llega ese precio). Aquí, con la bandera de
+      // alertas, además un correo al admin, también solo la primera vez.
+      const { data: fila } = await svc.from("suscripciones").select("precio_desconocido").eq("club_id", club).maybeSingle();
+      if (fila?.precio_desconocido) {
+        const { data: c } = await svc.from("clubs").select("nombre").eq("id", club).maybeSingle();
+        await enviarAlerta(svc, `precio_desconocido:${club}`, `Precio sin plan: ${c?.nombre ?? "un antro"}`,
+          `La suscripción de ${c?.nombre ?? "un antro"} cobra en Stripe un precio (${s.priceId}) que no es de ningún plan. Dalo de alta en /admin/mensualidad; mientras tanto el antro aparece sin plan.`, club);
+      }
+    }
     return estado === "viejo" ? "viejo" : estado === "otra" ? "ignorado" : "aplicado";
   }
 
@@ -128,6 +141,12 @@ async function aplicar(svc: SupabaseClient, ev: EventoStripe): Promise<Resultado
       { onConflict: "stripe_invoice_id" },
     );
     if (r.error) throw new Error("factura: " + r.error.code);
+    if (estado === "pagado") {
+      // Pago completado: desde aquí la cortesía ya no aplica (si deja de
+      // pagar, gracia y cancelación normales; sql/post-junta-6/20).
+      const m = await svc.rpc("mensualidad_marcar_pago", { p_club: club });
+      if (m.error) throw new Error("marcar pago: " + m.error.code);
+    }
     if (estado === "fallido") {
       // Con la bandera de alertas: aviso al admin (una vez por hora por antro).
       const { data: c } = await svc.from("clubs").select("nombre").eq("id", club).maybeSingle();
