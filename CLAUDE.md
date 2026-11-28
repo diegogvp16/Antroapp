@@ -93,7 +93,7 @@ Notas importantes:
 - **Pruebas contra dev** (19/11/2026, todas en verde):
   - `node scripts/probar-clubs-visibilidad.mjs --env=.env.dev` (68/68)
   - `node scripts/dev/probar-caja.mjs` (167/167)
-  - `node scripts/dev/probar-login.mjs` (15/15, con `servidor-dev`)
+  - `node scripts/dev/probar-login.mjs` (16/16 desde el 28/11, con `servidor-dev`)
   - `node scripts/dev/probar-rp-panel.mjs` (40/40, Playwright)
   - `node scripts/dev/recorrido-roles.mjs` (32/32, 6 roles a 390 px)
 

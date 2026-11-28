@@ -8,7 +8,9 @@
 //   2. El mismo correo desde otra IP sigue entrando (nadie deja fuera al
 //      dueño de la cuenta fallando a propósito).
 //   3. Un RP con activo = false recibe 403 aunque la contraseña sea buena.
-//   4. Un RP que ya tenía sesión cuando lo dan de baja deja de leer sus
+//   4. Un RP activo no lee la tabla reservations directo (el pase 2 quitó su
+//      política) y ve su reserva por rp_mis_reservas. Si ya tenía sesión
+//      cuando lo dan de baja, deja de leer sus
 //      reservas y comisiones, y las funciones de su panel lo rechazan.
 // y al final borra las cuentas y sus intentos de login.
 
@@ -88,14 +90,19 @@ try {
   const sesion = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
   const entra = await sesion.auth.signInWithPassword({ email: correos.rp, password: PASS });
   revisar(!entra.error, "RP activo abre sesión directo con Supabase");
-  const antes = await sesion.from("reservations").select("id").eq("id", reserva.id);
-  revisar((antes.data ?? []).length === 1, "RP activo ve su reserva");
+  const hoy = reserva.fecha;
+  // Desde el pase 2 (sql/post-junta-2/41-rp-visibilidad.sql) el RP ya no lee
+  // la tabla reservations directo: se quitó a propósito su política SELECT y
+  // ve sus reservas solo por rp_mis_reservas, que decide qué campos le tocan.
+  const directo = await sesion.from("reservations").select("id").eq("id", reserva.id);
+  revisar(!directo.error && (directo.data ?? []).length === 0, "RP activo NO lee su reserva directo de la tabla (pase 2)");
+  const suyas = await sesion.rpc("rp_mis_reservas", { p_desde: hoy, p_hasta: hoy });
+  revisar(!suyas.error && (suyas.data ?? []).some((r) => r.reservation_id === reserva.id), "RP activo ve su reserva por rp_mis_reservas");
   await svc.from("profiles").update({ activo: false }).eq("id", rpId);
   const despues = await sesion.from("reservations").select("id").eq("id", reserva.id);
   revisar(!despues.error && (despues.data ?? []).length === 0, "RP dado de baja con sesión vieja: 0 reservas");
   const com = await sesion.from("commissions").select("id").eq("rp_id", rpId);
   revisar(!com.error && (com.data ?? []).length === 0, "RP dado de baja con sesión vieja: 0 comisiones");
-  const hoy = new Date().toISOString().slice(0, 10);
   const fn = await sesion.rpc("rp_mis_reservas", { p_desde: hoy, p_hasta: hoy });
   // Con sql/post-junta/02-baja-personal.sql el perfil dado de baja ya no tiene
   // rol, así que lo rechaza el primer chequeo ("Solo para RPs"); /rp/panel
