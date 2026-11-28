@@ -38,6 +38,11 @@ const PASOS = [
   // corre dentro de esta transacción: aquí va su versión de dev (mismas
   // políticas, índice sin CONCURRENTLY).
   ...[...fuentePase3.matchAll(/"(post-junta-[34]\/[^"]+)"/g)].map((m) => m[1].replace(/-prod$/, "")),
+  // --con-post-junta-6: además el SQL de la noche 7, en el orden de
+  // scripts/dev/ensayo-post-junta-6.mjs (dev debe tenerlo aplicado).
+  ...(process.argv.includes("--con-post-junta-6")
+    ? [...readFileSync(path.join(RAIZ, "scripts/dev/ensayo-post-junta-6.mjs"), "utf8").matchAll(/"(post-junta-6\/[^"]+)"/g)].map((m) => m[1])
+    : []),
 ];
 const leer = (p) => readFileSync(path.join(RAIZ, "sql", p + ".sql"), "utf8").replace(/\r/g, "").replace(/^\s*(begin|commit);\s*$/gim, "");
 

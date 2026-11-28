@@ -11,7 +11,7 @@ Leyenda: ✔ hecho y verificado · ⚠ hecho con límites (ver nota) · ✘ no s
 
 | # | Bloque | Estado | Entregable | Nota |
 |---|---|---|---|---|
-| 1 | Caja incremental | ⏳ | | |
+| 1 | Caja incremental | ✔ | `sql/post-junta-6/10-caja-incremental*.sql`, `lib/caja-incremental.ts`, `docs/caja-incremental.md`, `probar-caja-incremental.mjs` | Build de producción, misma carga: **67.5 → 4.2 MB/h** por teléfono y 72 → 7 consultas/min. Marca = foto de la base (`pg_snapshot`), control por tabla con respaldo a descarga completa, sin revisar con la pantalla oculta. base 43/43, navegador 13/13 (red lenta y cortada), multi 16/16 con y sin bandera, sin-red 41/41, caja 168/168, concurrencia 29/29. Bandera `NEXT_PUBLIC_CAJA_INCREMENTAL` apagada |
 | 2 | Stripe: 4 hallazgos en código | ✔ | `sql/post-junta-6/20-mensualidad-hallazgos*.sql`, webhook, checkout, `/dueno/mensualidad`, `/admin/mensualidad`, `/rp/panel` | Recorridos 113/113 (eran 80) + existente 60/60. Bloqueo del RP en la base (trigger), solo con suscripción vencida después de un pago. Eventos firmados localmente: sin Stripe real. SQL aplicado en dev |
 | 3 | Hashes con sal (diseño) | ✔ | `sql/post-junta-6/30-hashes-con-sal*.sql`, `lib/domain/huella.ts`, `docs/hashes-con-sal.md`, `probar-hashes-con-sal.mjs` | HMAC-SHA256 sobre el sha256 viejo (las filas viejas se convierten sin el dato original). Next: `HASH_PIMIENTA` (+ `_ANTERIOR` en la ventana). Base: Supabase Vault. 59/59; antiabuso 14/14, ip-cliente 10/10, invitaciones 140/140. Aplicado en dev SIN activar (idéntico a hoy) |
 | 4 | Baja de cliente y retención (dev, bandera) | ✔ | `sql/post-junta-6/40-retencion*.sql`, `/admin/retencion`, `/api/admin/baja-cliente`, `/api/cron/retencion`, `docs/retencion.md` | 87/87 (repetido por el coordinador) y pantalla 25/25; lista negra 183/183, boleto 58/58, cuadre sin diferencias. Plazos vacíos = 0 cambios. Pendiente: `mesa_cuentas.cliente_nombre` no se anonimiza (lo impide `caja_sin_borrar`). Va después del 30 |
@@ -48,3 +48,6 @@ dev, sin regresiones.
 - 28/11 — Bloque 3 recibido y en commit (`7d51aaf`). Se avisó al carril 4: la baja debe buscar los intentos con `hash_huellas()` del 30 (va después del 30).
   - `probar-login` 14/15: la que falla («RP activo ve su reserva») está desactualizada desde el pase 2. `post-junta-2/41-rp-visibilidad.sql` quitó a propósito `reservations_select_rp_own`; el RP lee por `rp_mis_reservas`. No es regresión de esta noche.
 - 28/11 — Bloque 4 recibido, `probar-retencion` repetido (87/87) y en commit. El coordinador agregó el cron `/api/cron/retencion` en `vercel.json` (no hace nada sin `RETENCION_ACTIVA`) y el enlace en /admin con la bandera. No hay `.env.example` en el repo: las variables nuevas van en la doc del pase.
+- 28/11 — C4 después de los bloques 3 y 4: Resultado: 112/112 pasos OK, 19/19 flujos OK.
+- 28/11 — Bloque 1 recibido y en commit (`da50381`). Dev sí tiene `productos` (el carril creía que no). C4 con la caja incremental encendida (servidor 3032) en curso.
+- 28/11 — C4 con `NEXT_PUBLIC_CAJA_INCREMENTAL=1` (y fase 2): 112/112, 19/19. La caja con cobros, cuadres, segundo grupo y catálogo funciona igual en modo incremental.
