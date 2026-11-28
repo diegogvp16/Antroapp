@@ -25,7 +25,7 @@ export const CAJA_INCREMENTAL = process.env.NEXT_PUBLIC_CAJA_INCREMENTAL === "1"
 // RP que se cambió. Ver docs/caja-incremental.md.
 export const COMPLETA_CADA_MS = 30 * 60_000;
 
-export const TABLAS_CAJA = ["sesiones", "cuentas", "consumos", "pagos", "cuadres"] as const;
+const TABLAS_CAJA = ["sesiones", "cuentas", "consumos", "pagos", "cuadres"] as const;
 export type TablaCaja = (typeof TABLAS_CAJA)[number];
 
 // version_tx de cada fila por id (0 = fila anterior al SQL, sin versión).

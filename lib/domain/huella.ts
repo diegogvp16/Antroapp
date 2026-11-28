@@ -14,8 +14,8 @@
 // en curso. HASH_PIMIENTA_ANTERIOR=sin-sal quiere decir "el sha256 de antes".
 import { createHash, createHmac } from "node:crypto";
 
-export const PIMIENTA_MIN_CARACTERES = 32;
-export const ANTERIOR_SIN_SAL = "sin-sal";
+const PIMIENTA_MIN_CARACTERES = 32;
+const ANTERIOR_SIN_SAL = "sin-sal";
 
 export interface ConfigHuellas {
   // null = sin pimienta (sha256 como hasta hoy).
