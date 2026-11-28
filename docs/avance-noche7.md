@@ -13,7 +13,7 @@ Leyenda: ✔ hecho y verificado · ⚠ hecho con límites (ver nota) · ✘ no s
 |---|---|---|---|---|
 | 1 | Caja incremental | ⏳ | | |
 | 2 | Stripe: 4 hallazgos en código | ✔ | `sql/post-junta-6/20-mensualidad-hallazgos*.sql`, webhook, checkout, `/dueno/mensualidad`, `/admin/mensualidad`, `/rp/panel` | Recorridos 113/113 (eran 80) + existente 60/60. Bloqueo del RP en la base (trigger), solo con suscripción vencida después de un pago. Eventos firmados localmente: sin Stripe real. SQL aplicado en dev |
-| 3 | Hashes con sal (diseño) | ⏳ | | |
+| 3 | Hashes con sal (diseño) | ✔ | `sql/post-junta-6/30-hashes-con-sal*.sql`, `lib/domain/huella.ts`, `docs/hashes-con-sal.md`, `probar-hashes-con-sal.mjs` | HMAC-SHA256 sobre el sha256 viejo (las filas viejas se convierten sin el dato original). Next: `HASH_PIMIENTA` (+ `_ANTERIOR` en la ventana). Base: Supabase Vault. 59/59; antiabuso 14/14, ip-cliente 10/10, invitaciones 140/140. Aplicado en dev SIN activar (idéntico a hoy) |
 | 4 | Baja de cliente y retención (dev, bandera) | ⏳ | | |
 | 5 | Índices de carga en el pase 3 | ⏳ | | |
 | 6 | Respaldo externo cifrado de la base | ✔ | `scripts/respaldar-base.mjs`, `respaldo-a-sql.mjs`, `respaldo-semanal.ps1`, `scripts/dev/restaurar-respaldo-prueba.mjs`, `docs/recuperacion.md` §7 | Dev: 85 tablas, 16 s, 0.23 MB cifrado; restauración en esquema temporal idéntica; 11/11 alteraciones rechazadas (repetido por el coordinador). Producción solo con `--produccion` (lo corre Diego). Sin probar aún: cargar `auth` en un proyecto nuevo |
@@ -45,3 +45,5 @@ dev, sin regresiones.
 - 28/11 — Bloque 6 recibido; el coordinador repitió respaldo y restauración en dev (todo OK; archivos de prueba borrados). Commit `62a61a7`.
 - 28/11 — Bloque 2 recibido, revisado (trigger del RP inerte sin filas de suscripción) y en commit.
 - 28/11 — C4 después del bloque 2: 112/112, 19/19.
+- 28/11 — Bloque 3 recibido y en commit (`7d51aaf`). Se avisó al carril 4: la baja debe buscar los intentos con `hash_huellas()` del 30 (va después del 30).
+  - `probar-login` 14/15: la que falla («RP activo ve su reserva») está desactualizada desde el pase 2. `post-junta-2/41-rp-visibilidad.sql` quitó a propósito `reservations_select_rp_own`; el RP lee por `rp_mis_reservas`. No es regresión de esta noche.
