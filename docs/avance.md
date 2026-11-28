@@ -1,5 +1,36 @@
 # Avance hacia la junta del 25/11/2026
 
+## Estado al 28/11/2026 (noche 7)
+
+Mismo criterio de medida que el de abajo. En producción no cambió nada: sigue
+el pase 1 (y el arreglo del perfil). Lo nuevo de las noches 5 y 7 está en
+ramas y en dev.
+
+| Qué | Hecho | Total | % |
+|---|---|---|---|
+| Pasos de esquema en **producción** | 11 | 66 (11 + pase 2: 39 + pase 3: 12 con el T12b + pase 4: 4) | **17 %** |
+| Pase 2 en producción | 0 | 39 pasos + merge | 0 % (ensayado otra vez el 28/11: 39/39) |
+| Pase 3 en producción | 0 | 12 pasos + merge | 0 % (ensayado el 28/11 con el T12b: 12/12) |
+| Pase 4 (`post-junta-6`, `docs/pase-4.md`) en producción | 0 | 4 pasos + merge | 0 % (ensayado: 4/4) |
+| Cola de la noche 7 terminada en dev | 8 | 8 bloques | **100 %** en dev (detalle en `docs/avance-noche7.md`) |
+
+Lo que trae la noche 7, todo detrás de banderas apagadas o sin activar:
+
+- caja incremental (de 67.5 a 4.2 MB/h por teléfono en la medida);
+- 4 hallazgos de la mensualidad;
+- hashes con pimienta (diseño, sin activar);
+- baja de cliente y purga por plazos (plazos vacíos);
+- índices de carga en el pase 3 (T12b);
+- respaldo cifrado de la base;
+- borrador del aviso de privacidad.
+
+Lo que sigue sin estar: teléfonos reales, aviso publicado, primer respaldo
+de producción (base y Storage) y Stripe con llaves reales.
+
+**Ramas:** `master` = producción; `post-junta-4` = noche 5;
+`post-junta-6` = noche 5 + noche 7 (sale de `post-junta-4`, que sale de
+`post-junta-3`).
+
 ## Estado al 27/11/2026 (noche 4): porcentaje real
 
 **Cómo se mide** (para que el número no dependa de una opinión): pasos de

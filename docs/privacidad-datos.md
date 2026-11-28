@@ -16,6 +16,13 @@
 >
 > No se redacta texto legal. Lo que no se pudo confirmar dice
 > **(por confirmar con Diego)**.
+>
+> **Actualización 28/11 (noche 7, rama `post-junta-6`, nada en producción):**
+> - Hashes con pimienta: diseño listo y probado en dev, **sin activar** (`docs/hashes-con-sal.md`, pase 4).
+> - Baja de cliente y purga por plazos: en dev, detrás de banderas, con plazos vacíos (`docs/retencion.md`, pase 4).
+> - Respaldo cifrado de la base (`docs/recuperacion.md` §7). El archivo incluye datos personales y los secretos `fraude_secreto` y `contacto_sal`.
+> - Borrador base del aviso para el abogado: `docs/legal/aviso-privacidad-borrador.md`.
+> - Lo de abajo sigue describiendo lo que está **activo**: esto no cambia nada hasta el pase 4 y sus banderas.
 
 ## Etiquetas de estado
 

@@ -364,6 +364,8 @@ peor que hoy). Por eso la propuesta envuelve las seis.
 
 ## Propuesta (sin aplicar en producción)
 
+> **28/11 (noche 7):** ahora es el paso **T12b del pase 3** (`docs/pase-3.md`). Su ensayo usa el archivo de producción, con `CONCURRENTLY`, y dio 12/12. La equivalencia por sesión en todas las tablas y vistas dio 1848/1848 (`scripts/dev/probar-indices-carga-equivalencia.mjs`).
+
 Archivos:
 
 - `sql/post-junta-4/10-indices-carga.sql` — dev, en una transacción.

@@ -39,6 +39,7 @@ rollback.
 | T10 | `70-reportes-pdf.sql` | Reportes PDF de noche y semana | Solo funciones |
 | T11 | `80-inventario.sql` | Inventario completo | **Solo con la fase 2 base** |
 | T12 | `81-propinas.sql` | Propinas y reparto | **Solo con la fase 2 base** |
+| T12b | `../post-junta-4/10-indices-carga-prod.sql` | Las 6 políticas SELECT de `reservations`, `commissions` y `consumption_entries` evalúan el rol, el club y el usuario una vez por consulta, no por fila. Además, un índice en `commissions (created_at)` | **Dos pegadas** (ver «T12b» abajo). No depende de la fase 2: va aunque se salten el T11 y el T12. Fuera de horario de operación |
 | T13 | — | Merge de `post-junta-3` a `master` (publica el código; banderas apagadas) | Vercel → Instant Rollback |
 | T14 | — | Humo (`node scripts/humo-produccion.mjs https://antroapp.vercel.app --navegador`), `/api/salud` y recorrido de roles | |
 
@@ -65,6 +66,7 @@ necesitan pasos del pase 2, que hoy no está en producción:
 | `60` | El `40`, y por él el **Q2** | **Falla** y no deja nada |
 | `70` | **Q19** (`30-cierre-noche`: `reporte_cierre_noche()`) | **Se aplica, pero no sirve**: el reporte falla al pedirlo, porque esa llamada se revisa al usarse, no al crearse |
 | `80`, `81` | **P11** (fase 2 base: `productos`, `producto_movimientos`, `caja_pagos.propina_centavos`) | **Fallan** y no dejan nada. Con el pase 2 sin la fase 2, se saltan |
+| T12b (`post-junta-4/10`) | Nada: las 6 políticas son del pase 1, y ni el pase 2 ni el 3 las cambian. Dev con todo aplicado tiene el mismo texto que su rollback | Se aplica. Su rollback deja el texto de producción del 28/11 |
 | T13 (código) | El merge del pase 2 (`post-junta-3` sale de `post-junta-2`) y su SQL completo | No se hace: el código llama funciones del pase 2 |
 
 Con el pase 2 completo sin la fase 2, se aplican del `00` al `70`; solo
@@ -73,6 +75,46 @@ ya dentro, como Q10b), se aplican los 11 restantes (ensayo de abajo).
 
 **Regla:** el pase 3 empieza solo con el pase 2 **completo** y verificado,
 incluido el Q10b.
+
+### T12b: índices de carga (dos pegadas)
+
+Motivo y medidas: `docs/prueba-carga.md`, «Políticas de RLS que se evalúan
+por fila» y «Propuesta». Con un club grande, el panel del admin baja de
+204 ms a 3.5 ms, y la puerta de 20 ms a 1.5 ms.
+
+1. **Antes:** la consulta de la cabecera del archivo. Las 6 políticas deben
+   tener el texto de su rollback. Si alguien las cambió, **no** se corre:
+   avisar.
+2. **Pegada 1:** el bloque de políticas completo (`begin … commit`). Es
+   instantáneo y toma un candado breve sobre las tres tablas.
+3. **Pegada 2:** **sola**, la línea `create index concurrently …`.
+   `CONCURRENTLY` no corre dentro de una transacción. Si falla a la mitad,
+   deja un índice INVALID: se borra con la línea del rollback y se repite.
+4. **Verificación:** las dos consultas del final del archivo.
+   - Las 6 políticas dicen `( SELECT current_role_name() AS current_role_name)`
+     o `( SELECT auth.uid() AS uid)`.
+   - `commissions_created_at` sale con `indisvalid = true`.
+
+**Rollback** (`10-indices-carga-prod-rollback.sql`), también en dos
+pegadas: el bloque de políticas y, aparte, `drop index concurrently`.
+
+**Equivalencia por sesión (28/11, en dev):**
+`node scripts/dev/probar-indices-carga-equivalencia.mjs`. En una
+transacción REPEATABLE READ que se deshace, compara lo que ve cada sesión,
+antes y después del cambio, en **todas** las tablas y vistas de public.
+Cuenta las filas y saca una huella de cada fila completa. Sesiones:
+
+- todos los perfiles de dev, de cada rol y cada antro;
+- una cuenta sin perfil;
+- una con contraseña temporal;
+- anon.
+
+Resultado (28/11): **1848/1848** combinaciones de sesión × tabla ven exactamente las mismas filas antes y después, en 11.9 min. Son 22 sesiones (19 perfiles de dev) × 84 tablas y vistas.
+
+- Con filas visibles: 224 combinaciones.
+- Sin permiso de lectura, igual antes y después: 826.
+- `reservations` la ven 8 sesiones (hasta 162 filas), `commissions` 11 (hasta 90) y `consumption_entries` 4 (hasta 30, agregados solo para la prueba).
+- En la noche 5 ya se había probado con el antro de carga: 63/63 (sesión × 3 tablas).
 
 ### Merge (T13)
 
@@ -87,7 +129,9 @@ Si GitHub protege `master` con PR obligatorio, el merge va por PR.
 
 ## Rollback
 
-En orden inverso (T12 → T1), cada uno con su `-rollback.sql`. Cuidados:
+En orden inverso (T12b → T1), cada uno con su `-rollback.sql`. Cuidados:
+
+- **T12b:** dos pegadas, igual que al aplicar. Es independiente de los demás: se puede revertir solo.
 
 - **81 (propinas):** su rollback **borra registros de dinero** (propinas y repartos). El archivo empieza con una consulta de respaldo; exportar antes.
 - **40 (lista negra):** borra bloqueos y su historial. Respaldar antes si ya se usó (`docs/respaldos.md`).
@@ -131,16 +175,16 @@ El `02` ya **no** está en este ensayo: es el Q10b del pase 2 y se ensaya con
 `scripts/dev/ensayo-pase2-paso-a-paso.mjs` (39/39, con su verificación por
 catálogo).
 
-**Resultado del ensayo (27/11, sin el 02):**
+**Resultado del ensayo (28/11, con el T12b, otra vez después del ensayo del pase 2 de la noche 7):**
 
-- **11/11 pasos** con rollback exacto y reaplicación igual, en 2.5 min.
+- **12/12 pasos** con rollback exacto y reaplicación igual, en 2.8 min. El T12b se ensaya con el archivo **de producción**, sentencia por sentencia y con `CONCURRENTLY`.
 - Revertir toda la cadena dejó dev **idéntico** al final del ensayo del pase 2, que ya incluye el Q10b.
-- En dev, por script, cada archivo tarda de 1.3 a 1.4 s.
-- Una corrida anterior, con el 02 dentro del pase 3, dio 12/12.
+- En dev, por script, cada archivo tarda de 1.1 a 1.5 s.
+- Corridas anteriores: 11/11 el 27/11 (sin el T12b) y 12/12 con el 02 dentro del pase 3.
 
 **Privilegios de producción:** `node scripts/dev/simular-privilegios-prod.mjs`
 copia en dev los privilegios por defecto de producción y corre la cadena del
-pase 2 (con el Q10b) + pase 3 (50 pasos, 324 objetos). Resultado: **0** funciones o tablas
+pase 2 (con el Q10b) + pase 3 con el T12b (51 pasos; 28/11, con `--con-post-junta-6` se suman los 4 de la noche 7: 55 pasos, 343 objetos). Resultado: **0** funciones o tablas
 quedarían abiertas en producción sin haberse probado en dev. Un control
 confirma que la simulación sí reproduce producción.
 
@@ -149,16 +193,17 @@ confirma que la simulación sí reproduce producción.
 | Bloque | Pegadas | Estimado |
 |---|---|---|
 | Diagnóstico (conteos) y respaldo visible | — | 10 min |
-| T1–T12 (sin el 02, que va con el pase 2) | 11 | 25 min |
+| T1–T12b (sin el 02, que va con el pase 2; el T12b son dos pegadas) | 13 | 30 min |
 | T13: merge y deploy | — | 10 min |
 | T14: humo, `/api/salud` y recorrido | — | 30 min |
-| **Total** | | **≈ 1 h 15 min** |
+| **Total** | | **≈ 1 h 20 min** |
 
 ## Pruebas en dev (27/11, con todo integrado)
 
 ```bash
 node scripts/dev/ensayo-pase2-paso-a-paso.mjs      # 39/39 con el Q10b (02) y su verificación
-node scripts/dev/ensayo-pase3-paso-a-paso.mjs      # 11/11, base = final del pase 2 (con el Q10b)
+node scripts/dev/ensayo-pase3-paso-a-paso.mjs      # 12/12 con el T12b, base = final del pase 2 (con el Q10b)
+node scripts/dev/probar-indices-carga-equivalencia.mjs   # T12b: cada sesión ve lo mismo en cada tabla
 node scripts/dev/simular-privilegios-prod.mjs      # 0 abiertos sin probar (pase 2 + 3)
 PLAYWRIGHT_DESDE=<carpeta> node scripts/dev/e2e/correr.mjs --base=http://localhost:3031   # 112/112, 19/19, dos veces seguidas (servidor con NEXT_PUBLIC_FASE2=1)
 node scripts/dev/auditoria-rls.mjs --estricto      # C1: 14,116/14,116 (dos corridas)
