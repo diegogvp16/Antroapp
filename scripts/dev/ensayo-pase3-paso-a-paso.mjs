@@ -3,8 +3,9 @@
 //
 //   node scripts/dev/ensayo-pase3-paso-a-paso.mjs [--solo=P3-10,P3-20]
 //
-// 1. Revierte toda la cadena de sql/post-junta-3/ (rollbacks en orden
-//    inverso): dev queda como al final del pase 2. Lo compara con la foto del
+// 1. Revierte toda la cadena del pase 3 (sql/post-junta-3/ y el T12b de
+//    sql/post-junta-4/; rollbacks en orden inverso): dev queda como al final
+//    del pase 2. Lo compara con la foto del
 //    final del ensayo del pase 2 (backups/ensayo-pase2-paso-a-paso/esquema-R1-2.sql).
 // 2. Para cada paso: foto → aplicar → foto → rollback → foto (IGUAL a la de
 //    antes) → aplicar otra vez → foto (IGUAL a la del primer aplicar).
@@ -40,6 +41,10 @@ const PASOS = [
   ["P3-60", "post-junta-3/60-whatsapp-plantillas"], // después del 40
   ["P3-70", "post-junta-3/70-reportes-pdf"],
   ...(conFase2 ? [["P3-80", "post-junta-3/80-inventario"], ["P3-81", "post-junta-3/81-propinas"]] : []),
+  // T12b: políticas envueltas e índice de la prueba de carga (noche 5). Se
+  // ensaya el archivo de PRODUCCIÓN tal cual: sentencia por sentencia, con el
+  // índice CONCURRENTLY fuera de transacción.
+  ["P3-T12b", "post-junta-4/10-indices-carga-prod"],
 ];
 
 const seg = (t0) => (performance.now() - t0) / 1000;
@@ -64,7 +69,7 @@ const sentencias = (archivo) => readFileSync(path.join(RAIZ, "sql", archivo + ".
 
 async function aplicar(archivo) {
   const t0 = performance.now();
-  if (archivo.endsWith("70-indices-prod") || archivo.endsWith("70-indices-prod-rollback")) {
+  if (/(70-indices-prod|10-indices-carga-prod)(-rollback)?$/.test(archivo)) {
     const db = await conectarDevEscritura();
     try { for (const s of sentencias(archivo)) await db.q(s); } finally { await db.fin(); }
   } else {

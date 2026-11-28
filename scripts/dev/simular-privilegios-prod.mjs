@@ -34,7 +34,10 @@ const fuentePase3 = readFileSync(path.join(RAIZ, "scripts/dev/ensayo-pase3-paso-
 const PASOS = [
   // (incluye el Q10b, post-junta-3/02, que va con el pase 2)
   ...[...fuenteEnsayo.matchAll(/"((?:post-junta|post-junta-2|post-junta-3|fase2)\/[^"]+)"/g)].map((m) => m[1]),
-  ...[...fuentePase3.matchAll(/"(post-junta-3\/[^"]+)"/g)].map((m) => m[1]),
+  // El T12b (post-junta-4/10-indices-carga-prod) lleva CONCURRENTLY, que no
+  // corre dentro de esta transacción: aquí va su versión de dev (mismas
+  // políticas, índice sin CONCURRENTLY).
+  ...[...fuentePase3.matchAll(/"(post-junta-[34]\/[^"]+)"/g)].map((m) => m[1].replace(/-prod$/, "")),
 ];
 const leer = (p) => readFileSync(path.join(RAIZ, "sql", p + ".sql"), "utf8").replace(/\r/g, "").replace(/^\s*(begin|commit);\s*$/gim, "");
 
