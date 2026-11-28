@@ -285,11 +285,13 @@ Decidido con el socio. **Nada de esto está implementado como cobro real todaví
   consumo ni mesa, 1–20 personas y fecha de hoy en adelante (hora de México).
 - **El QR no garantiza acceso.** Apartar lugar no es lo mismo que entrar: el
   antro conserva su derecho de admisión, código de vestimenta y edad mínima.
-- **"1 reserva por cliente / antro / día": está definida como regla de negocio
-  pero NO está implementada.** No hay validación de duplicados ni en el código
-  ni en la base; hoy un cliente puede reservar el mismo día en el mismo antro
-  cuantas veces quiera. Pendiente de implementar (idealmente como índice único
-  en Postgres, no solo en el cliente).
+- **"1 reserva por cliente / antro / día"**: implementada para clientes con
+  cuenta con el índice único `reservations_una_por_cliente_dia`
+  (`cliente_id, club_id, fecha`, solo reservas `pendiente | confirmada |
+  usada`, del pase 1, `sql/2026-11-20-estabilidad.sql`; confirmado en el
+  catálogo de producción el 28/11/2026). `/cliente/reservar` traduce el 23505.
+  Las reservas sin cuenta no tienen `cliente_id`: las limita el tope por
+  teléfono e IP del pase 2 (`reserva_intentos`).
 
 ### Comisiones
 - Se generan **solo con check-in + consumo**: al registrar el **primer**
@@ -465,10 +467,9 @@ Ordenada por gravedad. Verificado contra producción el 11/11/2026.
    `dueno_id`). Con dos clubs, la consulta falla y el dueño no ve ninguno
    (pasó en las pruebas del 11/11/2026). Y un dueño **sí puede** crear un
    segundo antro directo contra la API.
-7. **"1 reserva por cliente / antro / día" no implementada.** Borrador del
-   índice único en `sql/2026-11-borrador-una-reserva-por-dia.sql` (sin correr).
-   Al aplicarlo, `/cliente/reservar` necesita traducir el error 23505 a un
-   mensaje claro ("Ya tienes una reserva en este antro ese día").
+7. ~~**"1 reserva por cliente / antro / día" no implementada.**~~ Resuelto
+   con el pase 1 (índice `reservations_una_por_cliente_dia`, confirmado en
+   producción el 28/11/2026; ver sección 5).
 8. **Sin flujo para marcar comisiones como pagadas.** Todas se quedan en
    `pendiente`.
 9. **Staff puede ver la config de comisión del antro.** `comision_tipo`,
