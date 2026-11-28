@@ -282,6 +282,14 @@ pida solo lo nuevo desde la última lectura (consumos/cobros con
 alargar el intervalo cuando no hay cambios en la mesa abierta. Es cambio de
 código de la caja, fuera del alcance de este bloque.
 
+> **Noche 7:** hecho detrás de la bandera `NEXT_PUBLIC_CAJA_INCREMENTAL`
+> (apagada por defecto), con versión por fila y la foto de la base como marca
+> (no horas), en `sql/post-junta-6/10-caja-incremental.sql` (solo dev).
+> Medido con el build de producción, misma noche y misma carga: 67.5 → 4.2 MB
+> por hora por teléfono y 72 → 7 consultas por minuto (orden inverso:
+> 100.3 → 4.5 MB/h). Diseño, medidas,
+> pruebas y pendientes en `docs/caja-incremental.md`.
+
 ### 2. Políticas de RLS que se evalúan por fila (base)
 
 `pg_stat_statements` con `track = 'all'` (modo `estadisticas`): en 5 vueltas

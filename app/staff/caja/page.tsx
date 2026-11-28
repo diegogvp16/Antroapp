@@ -19,6 +19,8 @@ import { esErrorDeRed } from "@/lib/errores-base";
 import { useEnLinea } from "@/lib/use-en-linea";
 import { FASE2_ACTIVA } from "@/lib/fase2";
 import { Fase2Provider } from "@/lib/fase2-contexto";
+import { SincronizadorCaja, type CargaCompleta } from "@/lib/caja-incremental";
+import { CAJA_INCREMENTAL, listaColumnas, separarVersiones, versionesVacias, type ColumnasCaja } from "@/lib/domain/caja-incremental";
 import {
   formatearCentavos,
   nombreMesa,
@@ -96,9 +98,23 @@ async function leerFirma(clubId: string): Promise<string | null> {
   return typeof r.data === "string" ? r.data : null;
 }
 
-// Lee todo lo de la noche operativa en curso del club.
-async function cargarCaja(clubId: string): Promise<{ fecha: string; datos: DatosCaja }> {
+// Columnas que la caja incremental toma de cada fila que llega.
+const COLUMNAS_INCREMENTAL: ColumnasCaja = {
+  sesiones: listaColumnas(COLUMNAS_SESION),
+  cuentas: listaColumnas(COLUMNAS_CUENTA),
+  consumos: listaColumnas(COLUMNAS_CONSUMO),
+  pagos: listaColumnas(COLUMNAS_PAGO),
+  cuadres: listaColumnas(COLUMNAS_CUADRE),
+};
+
+// Lee todo lo de la noche operativa en curso del club. conVersiones (solo
+// la caja incremental): también lee version_tx de cada fila y la entrega
+// aparte, y desempata las reservas por id.
+async function cargarCaja(clubId: string): Promise<{ fecha: string; datos: DatosCaja }>;
+async function cargarCaja(clubId: string, conVersiones: true): Promise<CargaCompleta>;
+async function cargarCaja(clubId: string, conVersiones = false): Promise<{ fecha: string; datos: DatosCaja } | CargaCompleta> {
   const supabase = createClient();
+  const V = conVersiones ? ", version_tx" : "";
 
   const fechaRes = await supabase.rpc("club_fecha_operacion", { p_club_id: clubId });
   if (fechaRes.error) throw new Error(`Noche operativa: ${fechaRes.error.message}`);
@@ -113,13 +129,22 @@ async function cargarCaja(clubId: string): Promise<{ fecha: string; datos: Datos
       .eq("fecha_operacion", fecha)
       .maybeSingle(),
     // Reservas de esta noche con la entrada confirmada en la puerta.
-    supabase
-      .from("reservations")
-      .select("id, cliente_nombre, personas, source, rp_id")
-      .eq("club_id", clubId)
-      .eq("fecha", fecha)
-      .or("status.eq.usada,puerta_estado.eq.entro")
-      .order("cliente_nombre", { ascending: true }),
+    conVersiones
+      ? supabase
+          .from("reservations")
+          .select("id, cliente_nombre, personas, source, rp_id")
+          .eq("club_id", clubId)
+          .eq("fecha", fecha)
+          .or("status.eq.usada,puerta_estado.eq.entro")
+          .order("cliente_nombre", { ascending: true })
+          .order("id")
+      : supabase
+          .from("reservations")
+          .select("id, cliente_nombre, personas, source, rp_id")
+          .eq("club_id", clubId)
+          .eq("fecha", fecha)
+          .or("status.eq.usada,puerta_estado.eq.entro")
+          .order("cliente_nombre", { ascending: true }),
   ]);
 
   const mesas = ordenarMesas(filas<MesaCaja>(mesasRes, "Mesas"));
@@ -132,6 +157,7 @@ async function cargarCaja(clubId: string): Promise<{ fecha: string; datos: Datos
   let consumos: CajaConsumo[] = [];
   let pagos: CajaPago[] = [];
   let cuadres: CajaCuadre[] = [];
+  const versiones = versionesVacias();
 
   if (noche) {
     const nocheId = noche.id;
@@ -140,15 +166,15 @@ async function cargarCaja(clubId: string): Promise<{ fecha: string; datos: Datos
     // en el mismo viaje que lo demás.
     let cuentasConSesion: (MesaCuenta & { mesa_sesiones?: unknown })[];
     [sesiones, consumos, pagos, cuadres, cuentasConSesion] = await Promise.all([
-      todas<MesaSesion>(() => supabase.from("mesa_sesiones").select(COLUMNAS_SESION).eq("noche_id", nocheId).order("abierta_en").order("id"), "Sesiones"),
-      todas<CajaConsumo>(() => supabase.from("caja_consumos").select(COLUMNAS_CONSUMO).eq("noche_id", nocheId).order("registrado_en").order("id"), "Consumos"),
-      todas<CajaPago>(() => supabase.from("caja_pagos").select(COLUMNAS_PAGO).eq("noche_id", nocheId).order("registrado_en").order("id"), "Pagos"),
-      todas<CajaCuadre>(() => supabase.from("caja_cuadres").select(COLUMNAS_CUADRE).eq("noche_id", nocheId).order("id"), "Cuadres"),
+      todas<MesaSesion>(() => supabase.from("mesa_sesiones").select(COLUMNAS_SESION + V).eq("noche_id", nocheId).order("abierta_en").order("id"), "Sesiones"),
+      todas<CajaConsumo>(() => supabase.from("caja_consumos").select(COLUMNAS_CONSUMO + V).eq("noche_id", nocheId).order("registrado_en").order("id"), "Consumos"),
+      todas<CajaPago>(() => supabase.from("caja_pagos").select(COLUMNAS_PAGO + V).eq("noche_id", nocheId).order("registrado_en").order("id"), "Pagos"),
+      todas<CajaCuadre>(() => supabase.from("caja_cuadres").select(COLUMNAS_CUADRE + V).eq("noche_id", nocheId).order("id"), "Cuadres"),
       todas<MesaCuenta & { mesa_sesiones?: unknown }>(
         () =>
           supabase
             .from("mesa_cuentas")
-            .select(`${COLUMNAS_CUENTA}, mesa_sesiones!inner(noche_id)`)
+            .select(`${COLUMNAS_CUENTA}${V}, mesa_sesiones!inner(noche_id)`)
             .eq("mesa_sesiones.noche_id", nocheId)
             .order("creada_en")
             .order("id"),
@@ -160,6 +186,13 @@ async function cargarCaja(clubId: string): Promise<{ fecha: string; datos: Datos
       delete copia.mesa_sesiones;
       return copia;
     });
+    if (conVersiones) {
+      ({ filas: sesiones, versiones: versiones.sesiones } = separarVersiones(sesiones));
+      ({ filas: cuentas, versiones: versiones.cuentas } = separarVersiones(cuentas));
+      ({ filas: consumos, versiones: versiones.consumos } = separarVersiones(consumos));
+      ({ filas: pagos, versiones: versiones.pagos } = separarVersiones(pagos));
+      ({ filas: cuadres, versiones: versiones.cuadres } = separarVersiones(cuadres));
+    }
   }
 
   // Fase 2: catálogo activo del antro (para la hoja de consumo).
@@ -196,11 +229,18 @@ async function cargarCaja(clubId: string): Promise<{ fecha: string; datos: Datos
     for (const p of perfiles) nombres[p.id] = p.nombre;
   }
 
-  return {
-    fecha,
-    datos: { noche, mesas, sesiones, cuentas, consumos, pagos, cuadres, reservasSentables, nombres, productos },
-  };
+  const datos: DatosCaja = { noche, mesas, sesiones, cuentas, consumos, pagos, cuadres, reservasSentables, nombres, productos };
+  return conVersiones ? { fecha, datos, versiones } : { fecha, datos };
 }
+
+// Para las pruebas en este equipo (scripts/dev/probar-caja-incremental.mjs):
+// lo que armó la caja incremental y sus contadores. Nunca en un dominio real.
+declare global {
+  interface Window {
+    __cajaIncremental?: SincronizadorCaja;
+  }
+}
+const EQUIPO_LOCAL = () => typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
 
 export default function StaffCajaPage() {
   const router = useRouter();
@@ -227,6 +267,10 @@ export default function StaffCajaPage() {
   // cambios no vuelve a pintar las 50 mesas; el aviso la lee al aparecer.
   const actualizado = useRef<Date | null>(null);
   const sinConexion = !enLinea || falloRed;
+  // Caja incremental (bandera NEXT_PUBLIC_CAJA_INCREMENTAL): se apaga sola
+  // si la base no tiene caja_cambios_noche. Con la bandera apagada es
+  // siempre false y todo sigue como antes.
+  const [incremental, setIncremental] = useState(CAJA_INCREMENTAL);
 
   // Sesión: solo staff o gerente con antro.
   useEffect(() => {
@@ -333,7 +377,63 @@ export default function StaffCajaPage() {
     },
     [clubId],
   );
-  const recargar = useCallback(() => cargar(false), [cargar]);
+  // Caja incremental: una sincronización a la vez (el motor junta las que
+  // se piden mientras corre). "revision" = periódica y silenciosa; "cambio" =
+  // después de guardar algo (solo lo nuevo); "completa" = botón Actualizar.
+  const motor = useMemo(
+    () =>
+      CAJA_INCREMENTAL && clubId
+        ? new SincronizadorCaja({
+            clubId,
+            cliente: createClient,
+            cargarCompleta: (club) => cargarCaja(club, true),
+            columnas: COLUMNAS_INCREMENTAL,
+            ordenarMesas,
+            conProductos: FASE2_ACTIVA,
+            columnasProducto: COLUMNAS_PRODUCTO,
+          })
+        : null,
+    [clubId],
+  );
+  useEffect(() => {
+    if (motor && EQUIPO_LOCAL()) window.__cajaIncremental = motor;
+  }, [motor]);
+  const sincronizar = useCallback(
+    async (modo: "revision" | "cambio" | "completa") => {
+      if (!motor) return;
+      const silencioso = modo === "revision";
+      if (!silencioso) setRecargando(true);
+      try {
+        const r = await motor.sincronizar(modo === "completa");
+        if (r.cambio) {
+          setFecha(r.fecha);
+          setDatos(r.datos);
+        }
+        setErrorCarga(null);
+        setFalloRed(false);
+        actualizado.current = new Date();
+      } catch (err) {
+        if (motor.noDisponible) {
+          // La base no tiene la función: la revisión de siempre (al cambiar
+          // `recargar`, el efecto de la carga inicial lee todo otra vez).
+          setIncremental(false);
+          return;
+        }
+        if (esErrorDeRed(err)) {
+          setFalloRed(true);
+        } else {
+          console.error("Error cargando la caja:", err);
+          setErrorCarga("Revisa tu conexión e intenta de nuevo.");
+        }
+      } finally {
+        if (!silencioso) setRecargando(false);
+      }
+    },
+    [motor],
+  );
+  const usarIncremental = incremental && !!motor;
+  const recargar = useCallback(() => (usarIncremental ? sincronizar("cambio") : cargar(false)), [usarIncremental, sincronizar, cargar]);
+  const recargarTodo = useCallback(() => (usarIncremental ? sincronizar("completa") : cargar(false)), [usarIncremental, sincronizar, cargar]);
 
   // Consumos y cobros capturados (con o sin señal): primero al teléfono y de
   // ahí a la base. Lo que la base ya tiene (misma clave) no se suma dos veces.
@@ -359,11 +459,38 @@ export default function StaffCajaPage() {
     recargar();
   }, [recargar]);
 
+  // Caja incremental: revisión periódica SOLO con la pantalla a la vista (con
+  // la pantalla oculta no queda ni el temporizador) y, al volver a verse o
+  // al volver la red, una revisión en ese momento.
+  useEffect(() => {
+    if (!clubId || !usarIncremental || !motor) return;
+    let id: number | undefined;
+    const revisar = () => {
+      if (document.visibilityState === "visible" && !motor.ocupado) void sincronizar("revision");
+    };
+    const programar = () => {
+      window.clearInterval(id);
+      id = document.visibilityState === "visible" ? window.setInterval(revisar, sinConexion ? CADA_MS_SIN_RED : CADA_MS) : undefined;
+    };
+    const alCambiarVista = () => {
+      programar();
+      revisar();
+    };
+    programar();
+    window.addEventListener("online", revisar);
+    document.addEventListener("visibilitychange", alCambiarVista);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("online", revisar);
+      document.removeEventListener("visibilitychange", alCambiarVista);
+    };
+  }, [clubId, usarIncremental, motor, sincronizar, sinConexion]);
+
   // Revisión periódica mientras la pantalla está a la vista, y al volver la
   // red o la pantalla. No pisa lo que el staff está capturando: las hojas
   // guardan su propio estado y solo cambian los números de la base.
   useEffect(() => {
-    if (!clubId) return;
+    if (!clubId || usarIncremental) return;
     const revisar = () => {
       if (document.visibilityState === "visible" && !enVuelo.current) void cargar(true);
     };
@@ -375,7 +502,7 @@ export default function StaffCajaPage() {
       window.removeEventListener("online", revisar);
       document.removeEventListener("visibilitychange", revisar);
     };
-  }, [clubId, cargar, sinConexion]);
+  }, [clubId, cargar, sinConexion, usarIncremental]);
 
   const nocheCerrada = datos?.noche?.estado === "cerrada";
   // Una sola pasada por render de datos (no por tecla del buscador: la
@@ -433,7 +560,7 @@ export default function StaffCajaPage() {
               <span className="ml-auto text-sm text-caja-secundario">{clubNombre}</span>
               <button
                 type="button"
-                onClick={recargar}
+                onClick={recargarTodo}
                 disabled={!clubId || recargando}
                 aria-label="Actualizar"
                 className="-mr-2 flex size-11 items-center justify-center rounded-md text-caja-secundario hover:text-caja-texto disabled:opacity-40"
@@ -502,7 +629,7 @@ export default function StaffCajaPage() {
         {errorCarga && !sesionAjena && !(datos && sinConexion) && (
           <div className="flex flex-col gap-2 rounded-lg border border-caja-borde p-3">
             <p className="text-sm text-destructive" role="alert">No pudimos cargar la caja. {errorCarga}</p>
-            <button type="button" onClick={recargar} className="h-11 w-fit rounded-md border border-caja-borde px-3 text-sm">Reintentar</button>
+            <button type="button" onClick={recargarTodo} className="h-11 w-fit rounded-md border border-caja-borde px-3 text-sm">Reintentar</button>
           </div>
         )}
 
