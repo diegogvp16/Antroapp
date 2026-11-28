@@ -12,7 +12,7 @@ Leyenda: ✔ hecho y verificado · ⚠ hecho con límites (ver nota) · ✘ no s
 | # | Bloque | Estado | Entregable | Nota |
 |---|---|---|---|---|
 | 1 | Caja incremental | ⏳ | | |
-| 2 | Stripe: 4 hallazgos en código | ⏳ | | |
+| 2 | Stripe: 4 hallazgos en código | ✔ | `sql/post-junta-6/20-mensualidad-hallazgos*.sql`, webhook, checkout, `/dueno/mensualidad`, `/admin/mensualidad`, `/rp/panel` | Recorridos 113/113 (eran 80) + existente 60/60. Bloqueo del RP en la base (trigger), solo con suscripción vencida después de un pago. Eventos firmados localmente: sin Stripe real. SQL aplicado en dev |
 | 3 | Hashes con sal (diseño) | ⏳ | | |
 | 4 | Baja de cliente y retención (dev, bandera) | ⏳ | | |
 | 5 | Índices de carga en el pase 3 | ⏳ | | |
@@ -43,3 +43,5 @@ dev, sin regresiones.
   - Se corren al final, solos.
 - 28/11 — Bloque 7 recibido y revisado (marcado como borrador arriba y abajo, sin correos reales). Contradicciones en `docs/legal/privacidad.md` e `inventario-datos.md` anotadas para el bloque 8. Hallazgo: el índice `reservations_una_por_cliente_dia` **sí existe en producción** (catálogo, solo lectura): CLAUDE.md §5/§7.7 está desactualizado.
 - 28/11 — Bloque 6 recibido; el coordinador repitió respaldo y restauración en dev (todo OK; archivos de prueba borrados). Commit `62a61a7`.
+- 28/11 — Bloque 2 recibido, revisado (trigger del RP inerte sin filas de suscripción) y en commit.
+- 28/11 — C4 después del bloque 2: 112/112, 19/19.
