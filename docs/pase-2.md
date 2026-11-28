@@ -270,7 +270,7 @@ hoy cada archivo trae su `begin/commit`.
    - **Q23**, `70-indices-prod.sql`: una sentencia a la vez, fuera del horario del antro;
    - **R1**, `41`, **después** del merge.
 3. **Vercel → Settings → Environment Variables → Production:** crear `CRON_SECRET` (Sensitive) con un texto largo al azar, antes del merge. Después del merge, revisar en **Settings → Cron Jobs** que aparezca `/api/cron/mensualidad`.
-4. **GitHub:** el merge sale de `post-junta-2`. Hoy esa rama **no está en GitHub**: hay que subirla antes, y eso lo autoriza Diego.
+4. **GitHub:** el merge sale de `post-junta-2`, que ya está en GitHub (`6daa21b`, revisado el 28/11). El merge a `master` lo autoriza Diego.
 5. **Revisar, por si acaso** (vienen del pase 1):
    - en Authentication: contraseñas filtradas, longitud mínima y límites;
    - en Authentication → URL Configuration: Site URL y Redirect URLs. `/recuperar-contrasena` regresa a `/actualizar-contrasena`.

@@ -134,6 +134,7 @@ En orden inverso (T12b → T1), cada uno con su `-rollback.sql`. Cuidados:
 - **T12b:** dos pegadas, igual que al aplicar. Es independiente de los demás: se puede revertir solo.
 
 - **81 (propinas):** su rollback **borra registros de dinero** (propinas y repartos). El archivo empieza con una consulta de respaldo; exportar antes.
+- **80 (inventario): su rollback solo funciona si el 80 está aplicado.** Lee las columnas que agrega el 80 (`referencia`, `contado`…) para pasar los movimientos al formato anterior. Sin el 80 falla (`column "referencia" does not exist`) y no deja nada. Nunca correrlo «por si acaso».
 - **40 (lista negra):** borra bloqueos y su historial. Respaldar antes si ya se usó (`docs/respaldos.md`).
 - **50:** su rollback no toca `ip_cliente`. Si el `02` fue con el pase 2 (Q10b), **no** se revierte con el pase 3: es parte del pase 2. Si fue aquí (T3), su rollback va después del 50 y regresa la función del 66 exacta.
 - **00:** va al final, porque todos los demás usan `funcion_activa`.
@@ -164,8 +165,9 @@ En orden inverso (T12b → T1), cada uno con su `-rollback.sql`. Cuidados:
 ## Ensayo en dev
 
 `node scripts/dev/ensayo-pase3-paso-a-paso.mjs` parte de dev con todo el
-pase 2 (fase 2 incluida). Primero revierte la cadena del pase 3 y compara con
-la foto del final del ensayo del pase 2. Después, para cada paso:
+pase 2 (fase 2 incluida) **y el pase 3 aplicado**. Primero revierte la
+cadena del pase 3 y compara con la foto del final del ensayo del pase 2.
+Después, para cada paso:
 
 - aplica;
 - corre el rollback y revisa que el esquema quede idéntico al de antes;
@@ -174,6 +176,12 @@ la foto del final del ensayo del pase 2. Después, para cada paso:
 El `02` ya **no** está en este ensayo: es el Q10b del pase 2 y se ensaya con
 `scripts/dev/ensayo-pase2-paso-a-paso.mjs` (39/39, con su verificación por
 catálogo).
+
+**Ojo al repetirlo justo después del ensayo del pase 2:** ese ensayo deja
+dev con el pase 2 y **sin** el pase 3. Como este ensayo empieza revirtiendo
+y el rollback del 80 falla sin el 80, primero hay que aplicar la cadena del
+pase 3 en orden (00 → 81, con `aplicar-dev.mjs`) y después correr el
+ensayo. Así se hizo el 28/11.
 
 **Resultado del ensayo (28/11, con el T12b, otra vez después del ensayo del pase 2 de la noche 7):**
 
