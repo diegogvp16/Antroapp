@@ -15,16 +15,14 @@ Leyenda: ✔ hecho y verificado · ⚠ hecho con límites (ver nota) · ✘ no s
 | 2 | Stripe: 4 hallazgos en código | ✔ | `sql/post-junta-6/20-mensualidad-hallazgos*.sql`, webhook, checkout, `/dueno/mensualidad`, `/admin/mensualidad`, `/rp/panel` | Recorridos 113/113 (eran 80) + existente 60/60. Bloqueo del RP en la base (trigger), solo con suscripción vencida después de un pago. Eventos firmados localmente: sin Stripe real. SQL aplicado en dev |
 | 3 | Hashes con sal (diseño) | ✔ | `sql/post-junta-6/30-hashes-con-sal*.sql`, `lib/domain/huella.ts`, `docs/hashes-con-sal.md`, `probar-hashes-con-sal.mjs` | HMAC-SHA256 sobre el sha256 viejo (las filas viejas se convierten sin el dato original). Next: `HASH_PIMIENTA` (+ `_ANTERIOR` en la ventana). Base: Supabase Vault. 59/59; antiabuso 14/14, ip-cliente 10/10, invitaciones 140/140. Aplicado en dev SIN activar (idéntico a hoy) |
 | 4 | Baja de cliente y retención (dev, bandera) | ✔ | `sql/post-junta-6/40-retencion*.sql`, `/admin/retencion`, `/api/admin/baja-cliente`, `/api/cron/retencion`, `docs/retencion.md` | 87/87 (repetido por el coordinador) y pantalla 25/25; lista negra 183/183, boleto 58/58, cuadre sin diferencias. Plazos vacíos = 0 cambios. Pendiente: `mesa_cuentas.cliente_nombre` no se anonimiza (lo impide `caja_sin_borrar`). Va después del 30 |
-| 5 | Índices de carga en el pase 3 | ⏳ | | |
+| 5 | Índices de carga en el pase 3 | ✔ | `docs/pase-3.md` (T12b), `ensayo-pase3-paso-a-paso.mjs`, `probar-indices-carga-equivalencia.mjs` | Ensayo 12/12 con el archivo de producción (CONCURRENTLY). Equivalencia **1848/1848** (22 sesiones × 84 tablas y vistas, fila completa) |
 | 6 | Respaldo externo cifrado de la base | ✔ | `scripts/respaldar-base.mjs`, `respaldo-a-sql.mjs`, `respaldo-semanal.ps1`, `scripts/dev/restaurar-respaldo-prueba.mjs`, `docs/recuperacion.md` §7 | Dev: 85 tablas, 16 s, 0.23 MB cifrado; restauración en esquema temporal idéntica; 11/11 alteraciones rechazadas (repetido por el coordinador). Producción solo con `--produccion` (lo corre Diego). Sin probar aún: cargar `auth` en un proyecto nuevo |
 | 7 | Aviso de privacidad base (borrador) | ✔ | `docs/legal/aviso-privacidad-borrador.md` | Prod / pase 2 / pase 3 separados; lo de esta noche solo como [pendiente]; 19 decisiones abiertas; anexo de fuentes |
-| 8 | Lista de lanzamiento y avance | ☐ | | |
+| 8 | Lista de lanzamiento y avance | ✔ | `docs/lanzamiento-checklist.md`, `docs/avance.md`, `docs/pase-4.md` | Piloto: 7 ✔ · 10 ⚠ · 12 ✘ · 6 ❓; cobro: 3 ⚠ · 8 ✘. Producción sigue en 11/66 pasos (17 %) |
 
 ## Siguiente paso exacto
 
-Bloques 1, 2, 3, 4, 6 y 7 en paralelo, cada carril sin commit. El
-coordinador revisa e integra con commits por ruta. El 5 y los ensayos van
-al final y solos, porque revierten y reaplican el pase 3 en dev.
+**Cola terminada.** Rama `post-junta-6` en GitHub; Vercel solo crea Preview. Siguiente paso: que Diego revise las decisiones del reporte final.
 
 ## Verificación por bloque
 
@@ -51,3 +49,13 @@ dev, sin regresiones.
 - 28/11 — C4 después de los bloques 3 y 4: Resultado: 112/112 pasos OK, 19/19 flujos OK.
 - 28/11 — Bloque 1 recibido y en commit (`da50381`). Dev sí tiene `productos` (el carril creía que no). C4 con la caja incremental encendida (servidor 3032) en curso.
 - 28/11 — C4 con `NEXT_PUBLIC_CAJA_INCREMENTAL=1` (y fase 2): 112/112, 19/19. La caja con cobros, cuadres, segundo grupo y catálogo funciona igual en modo incremental.
+- 28/11 — Fase B, sola en dev:
+  - simulación de privilegios de producción con toda la cadena (55 pasos, 343 objetos): 0 abiertos;
+  - ensayo del pase 2: 39/39 en 9.0 min, Q10b intacto;
+  - ensayo del pase 3 con el T12b: 12/12 en 2.8 min, base idéntica al final del pase 2;
+  - ensayo del SQL de la noche 7 (`ensayo-post-junta-6.mjs`): 4/4, y revertirlo deja dev idéntico al final del pase 3;
+  - verificación del pase 4 con los valores esperados;
+  - equivalencia del T12b: 1848/1848.
+  - Para ensayar el pase 3 hubo que reaplicarlo antes: el rollback del 80 no es idempotente si el 80 no está.
+- 28/11 — Build de producción, tsc y lint de toda la rama limpios. C4 final (después de los ensayos): 112/112, 19/19.
+- 28/11 — Revisión del diff de la noche (62 archivos): sin secretos, sin correos reales, sin backups ni capturas, sin console.log ni TODO. Se quitaron 3 exports sin uso.
