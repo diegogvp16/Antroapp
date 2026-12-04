@@ -13,7 +13,7 @@ import { textoCover } from "@/lib/cover";
 // cada visita para que encender o apagar se note al momento.
 //
 // Regla del texto: SOLO lo que ya existe en la app. Cada afirmación tiene su
-// archivo de respaldo en docs/post-junta-3/landing.md. Precios: «[por definir]».
+// archivo de respaldo en docs/post-junta-3/landing.md. Precio: plan base $9,450 MXN al mes por club.
 export const dynamic = "force-dynamic";
 
 const TITULO = "AntroApp para antros: reservas con QR, puerta, caja por mesa y RPs";
@@ -105,7 +105,7 @@ const PREGUNTAS: { p: string; r: string }[] = [
   },
   {
     p: "¿Cuánto cuesta?",
-    r: "El precio está [por definir]. Déjanos tus datos y lo platicamos contigo.",
+    r: "El plan base es de $9,450 MXN al mes por club. Facturación disponible. Si tienes varios clubs, el precio de grupo lo definimos después del piloto.",
   },
 ];
 
@@ -289,9 +289,9 @@ export default async function ParaClubesPage() {
           <Seccion id="precio" etiqueta="Precio" titulo="Claro desde el principio">
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="flex flex-col gap-2 rounded-md border border-noche-accent/40 bg-card p-5">
-                <p className="text-sm text-noche-muted">Mensualidad por antro</p>
-                <p className="font-display text-4xl">[por definir]</p>
-                <p className="text-sm text-noche-muted">Lo platicamos contigo antes de empezar.</p>
+                <p className="text-sm text-noche-muted">Plan base, por club</p>
+                <p className="font-display text-4xl">$9,450 MXN al mes</p>
+                <p className="text-sm text-noche-muted">Facturación disponible.</p>
               </div>
               <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-5">
                 <p className="text-sm text-noche-muted">Para tus clientes</p>

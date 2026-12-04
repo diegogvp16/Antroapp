@@ -217,17 +217,20 @@ la persona decide si lo envía.
 
 ### 14. ¿Cuánto cuesta?
 
-La mensualidad por antro está **[por definir]**. A tus clientes no les cuesta
-nada, y las comisiones de los RPs las pagas tú en tu nómina, como hoy.
+**Plan base: $9,450 MXN al mes por club.** Facturación disponible.
+
+Si tienes varios clubs, el precio de grupo está por definir tras el piloto.
+El precio del primer mes del piloto: **[por definir]**.
+
+A tus clientes no les cuesta nada, y las comisiones de los RPs las pagas tú
+en tu nómina, como hoy.
 
 ### 15. ¿Cómo se cobra hoy?
 
 **Hoy no se cobra nada desde la app.** La suscripción del antro es un
 interruptor en el panel del dueño, sin cobro.
 
-**[Próximamente]** El cobro de la mensualidad con tarjeta ya está preparado,
-apagado. Solo se ha probado en modo de prueba. Factura, IVA, días de prueba y
-de gracia: **[por definir]**.
+Facturación disponible. Días de prueba y de gracia: **[por definir]**.
 
 ---
 
@@ -239,6 +242,6 @@ de gracia: **[por definir]**.
 - **P5 ("lo ya calculado no cambia"):** se deduce del código. `caja_liquidar_cuenta` liquida una vez por cuenta al cuadrar y lee la configuración del momento. Con cuota semanal, un cambio a media semana sí afecta lo que falta por cuadrar de esa semana. **Por confirmar con Diego** si se dice así.
 - **P6:** el detalle técnico es la deuda 9 de CLAUDE.md (`clubs.comision_*` se lee con sesión de staff). Los montos por RP y la nómina no los lee. Si no se quiere mencionar a un prospecto, quitar ese párrafo. Pero entonces no decir "el staff no puede ver nada de pagos".
 - **P10:** el hueco del RP dado de baja con sesión abierta existe hoy en producción. Lo cierra el Q2 del pase 2 (`sql/post-junta-2/61-sesion-sin-acceso.sql`). La baja de RPs no cierra sesiones.
-- **P15:** Stripe está detrás de `NEXT_PUBLIC_MENSUALIDAD`, con llaves de prueba (`docs/stripe-mensualidad.md`). Stripe no emite CFDI. La cifra acordada con el socio ($2,500 MXN, CLAUDE.md §4) no se puso: **por confirmar con Diego**.
+- **P15:** Stripe está detrás de `NEXT_PUBLIC_MENSUALIDAD`, con llaves de prueba (`docs/stripe-mensualidad.md`). Stripe no emite CFDI: «Facturación disponible» la cubre el equipo, no la app. Plan base $9,450 MXN al mes por club (04/12/2026).
 - **P7 (permisos de caja):** la base ya los tiene en producción (`caja_permisos`, pase 1), pero la pantalla para darlos (`components/equipo/permisos-caja.tsx`) llega con el pase 2. Por eso van como «Próximamente».
 - **Grupo de varios antros:** hoy lo arma AntroApp a mano (no hay pantalla para crearlo en producción). El dueño lo ve en `/grupo`.

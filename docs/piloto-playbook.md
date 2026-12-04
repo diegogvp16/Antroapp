@@ -5,8 +5,9 @@
 > - **Las cifras de los criterios** (sección 6) son una **propuesta** para
 >   discutir antes de empezar. No salen de datos reales: todavía no hay
 >   ninguno.
-> - **Durante el piloto no se cobra nada:** la mensualidad sigue simulada
->   (CLAUDE.md §4).
+> - **Precio:** plan base $9,450 MXN al mes por club. Precio del primer mes
+>   del piloto: **[por definir]**. La app no cobra: la mensualidad sigue
+>   simulada (CLAUDE.md §4).
 
 ## 0. Requisitos antes del día 1 (sin esto no se empieza)
 

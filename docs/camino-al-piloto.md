@@ -126,7 +126,7 @@ de cobrar; **D** = cuando se quiera encender esa función.
 | Panic Room: no publicar sin la autorización del antro | D | CLAUDE.md §7 |
 | Encender la caja incremental | D | `docs/caja-incremental.md` |
 | Activar la pimienta de los hashes, y si `contacto_intentos` y antifraude pasan también a Vault | D | `docs/hashes-con-sal.md` |
-| Precio con IVA, prueba gratis, días de gracia y si se publica el precio (con el socio) | C | `docs/stripe-mensualidad.md`, «Preguntas abiertas» |
+| Precio del primer mes del piloto, precio de grupo (tras el piloto), prueba gratis y días de gracia (con el socio). Plan base ya decidido: $9,450 MXN al mes por club | P / C | `docs/stripe-mensualidad.md`, «Preguntas abiertas» |
 | Mensualidad: si una prueba gratis cuenta como «ya pagó»; si el RP ve que el motivo del bloqueo es la mensualidad | C | `docs/stripe-prueba-dev.md` |
 | Facturación (CFDI): otro proveedor o factura a mano | C | `docs/lanzamiento-checklist.md`, parte B |
 | Quitar las notas internas del material de venta antes de enviarlo | D | `docs/venta/` |

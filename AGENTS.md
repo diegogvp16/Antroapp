@@ -136,9 +136,10 @@ separados para dueño (`/dueno/login`) y admin (`/admin/login`). Un RP con
 
 Decidido con el socio. **Nada de esto está implementado como cobro real todavía.**
 
-- **Mensualidad fija: $2,500 MXN por antro.** Hoy la suscripción es un booleano
+- **Plan base: $9,450 MXN al mes por club** (decidido el 04/12/2026; precio de
+  grupo por definir tras el piloto). Hoy la suscripción es un booleano
   (`clubs.suscripcion_activa`) que se activa con un botón, sin cobro. El monto
-  de $2,500 no aparece en el código.
+  de $9,450 no aparece en el código.
 - **Bono por reservas orgánicas**: el antro le paga a la plataforma un bono por
   cada reserva orgánica (no traída por RP) **solo si el cliente llega y
   consume**. Configurable por antro como monto fijo o porcentaje del consumo

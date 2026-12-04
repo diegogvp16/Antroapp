@@ -81,10 +81,13 @@ números distintos y se pierde tiempo discutiendo.
 5. Al cerrar la semana revisamos juntos la nómina de RPs y el resumen de tus noches.
 
 Duración, número de noches y condiciones del piloto: **[por definir]**.
+Precio del primer mes del piloto: **[por definir]**.
 
 ## Precio
 
-- **Mensualidad por antro: [por definir].** Hoy no se cobra nada desde la app.
+- **Plan base: $9,450 MXN al mes por club.**
+- **Grupos de varios clubs:** precio por definir tras el piloto.
+- Facturación disponible.
 - **Para tus clientes: sin cobro.**
 - **Comisiones de RPs: en tu nómina.** El dinero no pasa por AntroApp.
 
@@ -104,7 +107,7 @@ Contacto: **[por definir]**
   - **Sin marca:** ya está en producción (pase 1, `master`).
   - **(Próximamente):** pase 2 (`docs/pase-2.md`): linterna, caja sin señal, cierre de la noche, CSV, "Qué ven tus RPs" y regla programada.
   - **(Opcional, próximamente):** pase 3 más su bandera por antro en `/admin/funciones` (`lib/funciones.ts`): `escaner_respaldo`, `lista_negra`, `whatsapp`, `pos_ventas`, `antifraude`, `reportes_pdf`, `inventario` y `propinas`. Inventario y propinas además necesitan `NEXT_PUBLIC_FASE2=1` y la fase 2 base del pase 2.
-- **Precio:** con el socio se decidió $2,500 MXN al mes por antro (CLAUDE.md §4), pero no hay cobro real: la suscripción es un interruptor en el panel del dueño, y Stripe está detrás de `NEXT_PUBLIC_MENSUALIDAD`, apagada. Se dejó «[por definir]», igual que en `/para-clubes` y en la junta. **Por confirmar con Diego** si se publica la cifra.
+- **Precio:** plan base $9,450 MXN al mes por club (decidido el 04/12/2026). No hay cobro real desde la app: la suscripción es un interruptor en el panel del dueño, y Stripe está detrás de `NEXT_PUBLIC_MENSUALIDAD`, apagada. Precio de grupo: por definir tras el piloto. Primer mes del piloto: [por definir].
 - **"Sin crear cuenta":** en producción **el catálogo (`/cliente`) y la ficha piden cuenta de cliente**. Lo que funciona sin cuenta es la reserva en `/cliente/reservar?club=<id>`, con enlace directo. Por eso la hoja dice "con el enlace de reserva de tu antro".
 - **Antes de un piloto con clientes reales:** el aviso de privacidad y el contrato con el antro son borradores (`docs/legal/`), pendientes de abogado, y `/privacidad` está apagada. **Por confirmar con Diego** si el piloto espera a que estén listos.
 - **Teléfonos reales:** lo del pase 2 y 3 solo se ha probado en Chromium simulando un teléfono, nunca en teléfonos reales (`docs/avance.md`).

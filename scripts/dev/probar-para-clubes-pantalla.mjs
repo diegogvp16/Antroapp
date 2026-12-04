@@ -221,8 +221,11 @@ try {
       nota("preguntas: el cover no se promete en el boleto", !/boleto/i.test(await p.locator("#preguntas").innerText()));
       nota("aviso de datos: huella por 7 días con clave secreta, sin «no tu IP» a secas", /hasta 7 días una huella/.test(texto) && /clave secreta/.test(texto));
       const textoPrecio = await p.locator("#precio").innerText();
-      nota("precio «[por definir]» y sin montos en pesos", textoPrecio.includes("[por definir]") && !/\$\s?\d/.test(await p.locator("main").innerText()));
-      const prohibidas = ["inventario", "propina", "lista negra", "antifraude", "punto de venta", "PDF", "Stripe", "2,500", "2500"];
+      // Único monto permitido: el plan base (04/12/2026). Ni IVA ni formas de pago.
+      const montos = (await p.locator("main").innerText()).match(/\$\s?[\d,.]+/g) ?? [];
+      nota("precio: plan base $9,450 MXN al mes con «Facturación disponible», sin otros montos", textoPrecio.includes("$9,450 MXN al mes") && textoPrecio.includes("Facturación disponible") && montos.length > 0 && montos.every((m) => m.replace(/\s/g, "") === "$9,450"), montos.join(", "));
+      nota("precio: sin IVA ni formas de pago", !/\bIVA\b|tarjeta|transferencia|efectivo/i.test(textoPrecio));
+      const prohibidas = ["inventario", "propina", "lista negra", "antifraude", "punto de venta", "PDF", "Stripe", "2,500", "2500", "2,000", "2000"];
       const hallados = prohibidas.filter((w) => texto.toLowerCase().includes(w.toLowerCase()));
       nota("no presenta funciones en prueba ni montos (inventario, propinas, lista negra…)", hallados.length === 0, hallados.join(", "));
       const meta = await p.evaluate(() => ({

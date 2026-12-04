@@ -10,7 +10,7 @@ hallazgos; ver «Correcciones de la revisión» al final).
 1. **Página pública `/para-clubes`** (tema noche): qué es AntroApp para un
    dueño, cómo funciona una noche (5 pasos), qué ve cada rol, cómo se les paga
    a los RPs, el antro de demostración con sus datos públicos, precio
-   «[por definir]», 8 preguntas frecuentes (solo respuestas verdaderas) y el
+   (plan base $9,450 MXN al mes por club), 8 preguntas frecuentes (solo respuestas verdaderas) y el
    formulario de contacto. Se pinta en el servidor en cada visita
    (`force-dynamic`). Título, descripción, canonical y Open Graph (`es_MX`)
    salen de `generateMetadata` **solo con la bandera encendida**: el 404 no
@@ -100,7 +100,7 @@ Todas existen en producción hoy (pase 1, rama `master`).
 | Das de alta el antro, subes comprobante fiscal o licencia y foto del local; hasta que está verificado no se muestra | `app/dueno/signup/page.tsx`, `components/verificacion-antro.tsx`, política `clubs_select_anon_verificados` |
 | Con cuenta, el cliente ve su historial | `app/cliente/perfil/page.tsx` |
 | «Antro de demostración, con datos y fotos de ejemplo»; así muestra la app un antro (fotos, horario, ambiente, música, vestimenta, edad mínima) | `lib/para-clubes.ts` (anon key: solo antros publicados), `app/cliente/[clubId]/page.tsx` |
-| Precio de la mensualidad «[por definir]» | Decisión de Diego (no hay monto en la página) |
+| Plan base $9,450 MXN al mes por club; «Facturación disponible» | Decisión de Diego (04/12/2026) |
 
 **Fuera a propósito**: POS, antifraude, lista negra, WhatsApp automático,
 reportes PDF, inventario, propinas (banderas por antro, apagadas), Stripe,
@@ -203,7 +203,7 @@ las dos banderas apagadas (verificado).
 
 ## Decisiones para Diego
 
-1. **Precio**: «[por definir]» (CLAUDE.md menciona $2,500; no se usó).
+1. **Precio**: plan base $9,450 MXN al mes por club (04/12/2026).
 2. **Texto**: titular «De la reserva a la nómina, en una sola noche.» y las
    8 preguntas.
 3. **Antro de ejemplo — NO encender la página en producción todavía**: Club

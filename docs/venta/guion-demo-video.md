@@ -135,7 +135,7 @@ botones van tal como salen en pantalla.
 - **Voz:** «Se instala desde el navegador, en los teléfonos que ya tienes. Tus
   clientes no pagan nada. Platiquemos de tu antro.»
 
-El precio no se menciona en el video: está **[por definir]**.
+El precio no se menciona en el video. Si alguien pregunta: plan base $9,450 MXN al mes por club, facturación disponible.
 
 ## Qué datos deben estar cargados
 
@@ -245,5 +245,5 @@ No decir cifras en la voz, salvo las que imprima `demo-datos` ese día.
    noche sigue abierta. Para el porcentaje, «Semana anterior».
 9. **Club Demo Tijuana** sale en `/grupo` del dueño de grupo. Es un antro
    demo oculto: no tiene ficha pública y no se debe decir que es un cliente.
-10. **Precio:** no mencionarlo, ni la cifra acordada con el socio. En el
-    video va «[por definir]» o nada.
+10. **Precio:** no va en el video. Si se pregunta: plan base $9,450 MXN
+    al mes por club; grupo, por definir tras el piloto.
