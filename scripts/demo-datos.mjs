@@ -122,6 +122,10 @@ const nuncaFuturo = (d) => new Date(Math.min(d.getTime(), AHORA - 5 * 60 * 1000)
 const lunesObjetivo = sumarDias(FECHA, diaSemana(FECHA) === 0 ? -6 : 1 - diaSemana(FECHA));
 const lunesAnterior = sumarDias(lunesObjetivo, -7);
 const nochesAnteriores = [3, 4, 5].map((n) => sumarDias(lunesAnterior, n)); // jue, vie, sáb
+// Turno fijo de los RPs demo: mié–sáb, más el día de la noche objetivo si cae
+// fuera (p. ej. una junta en lunes), para que el panel del staff los muestre
+// con turno esa noche y el escaneo de su QR no responda «sin turno».
+const DIAS_TURNO = [...new Set([3, 4, 5, 6, diaSemana(FECHA)])].sort((a, b) => a - b);
 
 // ---------- Aleatorio reproducible ----------
 let semilla = 20261125;
@@ -177,6 +181,7 @@ const trozos = (xs, n = 100) => Array.from({ length: Math.ceil(xs.length / n) },
 const TABLAS_RP = ["rp_schedule", "rp_attendance", "rp_comision_overrides", "rp_pagos_dia", "rp_dia_tarifa_overrides"];
 
 console.log(`Noche objetivo: ${etiqueta(FECHA)} | semana anterior: ${etiqueta(lunesAnterior)} a ${etiqueta(sumarDias(lunesAnterior, 6))}`);
+console.log(`Turno fijo de los RPs demo: ${DIAS_TURNO.map((d) => DIAS[d]).join(", ")}`);
 console.log(`Se borrarían: ${borrarIds.length} reservas demo (con sus consumos y comisiones) y los datos de ${demoIds.length} cuentas demo_* en ${TABLAS_RP.join(", ")}`);
 if (faltan.length) console.log(`Cuentas por crear: ${faltan.map((f) => `demo_${f.clave}`).join(", ")}`);
 
@@ -318,7 +323,7 @@ ok(await svc.from("rp_comision_overrides").insert(REPARTO.map((r) => ({
   club_id: CLUB_ID, rp_id: rpIds[r.clave], comision_tipo: r.tipo, comision_monto: r.monto, comision_desbloqueo_reservas: r.desbloqueo ?? 0,
 }))), "comisiones individuales");
 ok(await svc.from("rp_schedule").insert(REPARTO.map((r) => ({
-  rp_id: rpIds[r.clave], club_id: CLUB_ID, fecha: lunesAnterior, es_fijo: true, dias_semana: [3, 4, 5, 6], fecha_inicio: lunesAnterior,
+  rp_id: rpIds[r.clave], club_id: CLUB_ID, fecha: lunesAnterior, es_fijo: true, dias_semana: DIAS_TURNO, fecha_inicio: lunesAnterior,
 }))), "turnos");
 
 // 4. Reservas, consumos, comisiones y asistencia.

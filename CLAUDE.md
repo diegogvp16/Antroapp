@@ -238,9 +238,10 @@ separados para dueño (`/dueno/login`) y admin (`/admin/login`). Un RP con
 
 Decidido con el socio. **Nada de esto está implementado como cobro real todavía.**
 
-- **Mensualidad fija: $2,500 MXN por antro.** Hoy la suscripción es un booleano
+- **Plan base: $9,450 MXN al mes por club** (decidido el 04/12/2026; precio de
+  grupo por definir tras el piloto). Hoy la suscripción es un booleano
   (`clubs.suscripcion_activa`) que se activa con un botón, sin cobro. El monto
-  de $2,500 no aparece en el código.
+  de $9,450 no aparece en el código.
 - **Bono por reservas orgánicas**: el antro le paga a la plataforma un bono por
   cada reserva orgánica (no traída por RP) **solo si el cliente llega y
   consume**. Configurable por antro como monto fijo o porcentaje del consumo
@@ -577,7 +578,11 @@ puede volver a correr cuando haga falta.
   anterior. Usa la noche operativa (corte 08:00, hora de la Ciudad de México).
 - RPs: `demo_mariana` ($150 fijo), `demo_diego` (10 %), `demo_valeria`
   ($200 fijo), `demo_luis` (8 %) y `demo_fernanda` ($150 fijo), con turno fijo
-  mié–sáb. `demo_andres` existe pero sin datos. Contraseña en
+  mié–sáb más el día de la noche objetivo si cae fuera (p. ej. lunes).
+  `demo_andres` existe pero sin datos. Para una junta: `scripts/demo-respaldo.mjs`
+  (respaldo y conteos, `--comparar`), `scripts/demo-horario.mjs` (horario con
+  rollback) y `scripts/recorrido-produccion.mjs`; el orden, en
+  `docs/junta-2026-12-07.md`. Contraseña en
   `backups/2026-11-12-club-demo-credenciales.json` (solo local).
 - Corrida actual (19/11/2026, objetivo miércoles 25/11): jueves 19 (28/18),
   viernes 20 (31/21), sábado 21 (28/19) y miércoles 25 (40/27) — reservas/con
