@@ -28,7 +28,8 @@ import type { Club, ClubPhoto, ClubTable, CoverModo, Profile } from "@/types";
 import { formatearFechaLarga } from "@/lib/fechas";
 import { ordenarMesas } from "@/lib/mesas";
 import { coverMontoATexto, validarCover } from "@/lib/cover";
-import { mensajeParaUsuario, type ErrorBase } from "@/lib/errores-base";
+import { mensajeDeFallo, mensajeParaUsuario, type ErrorBase } from "@/lib/errores-base";
+import { crearCuentaPersonal } from "@/lib/crear-cuenta-personal";
 import { EnlaceRevisionRps } from "@/components/fraude/enlace-revision-rps";
 import {
   FOTO_CLUB_ACCEPT,
@@ -368,22 +369,13 @@ export default function DuenoPanelPage() {
 
     setStaffSubmitting(true);
     try {
-      const res = await fetch("/api/admin/create-staff", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: staffEmail.trim(),
-          password: staffPassword,
-          nombre: staffNombre.trim(),
-          role: staffRole,
-          club_id: club.id,
-        }),
+      await crearCuentaPersonal({
+        email: staffEmail.trim(),
+        password: staffPassword,
+        nombre: staffNombre.trim(),
+        role: staffRole,
+        club_id: club.id,
       });
-      const result = await res.json();
-
-      if (!res.ok || result.error) {
-        throw new Error(result.error ?? "No pudimos crear la cuenta.");
-      }
 
       setStaffNombre("");
       setStaffEmail("");
@@ -392,9 +384,7 @@ export default function DuenoPanelPage() {
       await fetchPersonal(club.id);
     } catch (err) {
       console.error("Error creando staff/gerente:", err);
-      setStaffError(
-        err instanceof Error ? err.message : "No pudimos crear la cuenta.",
-      );
+      setStaffError(mensajeDeFallo(err, "No pudimos crear la cuenta."));
     } finally {
       setStaffSubmitting(false);
     }
@@ -580,7 +570,7 @@ export default function DuenoPanelPage() {
           <CardHeader>
             <CardTitle>No encontramos tu antro</CardTitle>
             <CardDescription>
-              Algo salió mal al crear tu cuenta. Contacta soporte.
+              Algo salió mal al crear tu cuenta. Escríbele a soporte.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -728,7 +718,7 @@ export default function DuenoPanelPage() {
                       step="any"
                       min={-90}
                       max={90}
-                      placeholder="ej. 19.4326"
+                      placeholder="Ej. 19.4326"
                       value={clubLat}
                       onChange={(e) => setClubLat(e.target.value)}
                     />
@@ -741,7 +731,7 @@ export default function DuenoPanelPage() {
                       step="any"
                       min={-180}
                       max={180}
-                      placeholder="ej. -99.1332"
+                      placeholder="Ej. -99.1332"
                       value={clubLng}
                       onChange={(e) => setClubLng(e.target.value)}
                     />
@@ -757,7 +747,7 @@ export default function DuenoPanelPage() {
                   <Input
                     id="club_ambiente"
                     maxLength={120}
-                    placeholder="ej. Elegante y relajado"
+                    placeholder="Ej. Elegante y relajado"
                     value={clubAmbiente}
                     onChange={(e) => setClubAmbiente(e.target.value)}
                   />
@@ -769,7 +759,7 @@ export default function DuenoPanelPage() {
                   <Input
                     id="club_tipo_musica"
                     maxLength={120}
-                    placeholder="ej. Reggaetón y house"
+                    placeholder="Ej. Reggaetón y house"
                     value={clubTipoMusica}
                     onChange={(e) => setClubTipoMusica(e.target.value)}
                   />
@@ -781,7 +771,7 @@ export default function DuenoPanelPage() {
                   <Input
                     id="club_vestimenta"
                     maxLength={120}
-                    placeholder="ej. Casual elegante, sin tenis ni shorts"
+                    placeholder="Ej. Casual elegante, sin tenis ni shorts"
                     value={clubVestimenta}
                     onChange={(e) => setClubVestimenta(e.target.value)}
                   />
@@ -795,7 +785,7 @@ export default function DuenoPanelPage() {
                     type="number"
                     min={0}
                     max={99}
-                    placeholder="ej. 18"
+                    placeholder="Ej. 18"
                     value={clubEdadMinima}
                     onChange={(e) => setClubEdadMinima(e.target.value)}
                   />
@@ -845,7 +835,7 @@ export default function DuenoPanelPage() {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="staff_email">Email</Label>
+                  <Label htmlFor="staff_email">Correo</Label>
                   <Input
                     id="staff_email"
                     type="email"
@@ -855,7 +845,7 @@ export default function DuenoPanelPage() {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="staff_password">Password temporal</Label>
+                  <Label htmlFor="staff_password">Contraseña temporal</Label>
                   <Input
                     id="staff_password"
                     type="password"
@@ -990,7 +980,7 @@ export default function DuenoPanelPage() {
                     id="table_numero"
                     value={tableNumero}
                     onChange={(e) => setTableNumero(e.target.value)}
-                    placeholder="ej. 5 o VIP 1"
+                    placeholder="Ej. 5 o VIP 1"
                     required
                   />
                 </div>

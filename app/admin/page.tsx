@@ -22,6 +22,8 @@ import { mensualidadActiva } from "@/lib/mensualidad/bandera";
 import { bajaClientesActiva } from "@/lib/retencion";
 import type { Club } from "@/types";
 import { EnlaceRevisionRps } from "@/components/fraude/enlace-revision-rps";
+import { mensajeDeFallo } from "@/lib/errores-base";
+import { crearCuentaPersonal } from "@/lib/crear-cuenta-personal";
 
 interface ConsumoBucket {
   rpTotal: number;
@@ -304,24 +306,15 @@ export default function AdminPage() {
 
     setStaffSubmitting(true);
     try {
-      const res = await fetch("/api/admin/create-staff", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: staffEmail.trim(),
-          password: staffPassword,
-          nombre: staffNombre.trim(),
-          role: staffRole,
-          club_id: staffClubId,
-        }),
+      const creada = await crearCuentaPersonal({
+        email: staffEmail.trim(),
+        password: staffPassword,
+        nombre: staffNombre.trim(),
+        role: staffRole,
+        club_id: staffClubId,
       });
-      const result = await res.json();
 
-      if (!res.ok || result.error) {
-        throw new Error(result.error ?? "No pudimos crear la cuenta.");
-      }
-
-      setCreatedStaff((prev) => [result.profile as CreatedStaff, ...prev]);
+      setCreatedStaff((prev) => [creada as CreatedStaff, ...prev]);
       setStaffNombre("");
       setStaffEmail("");
       setStaffPassword("");
@@ -329,9 +322,7 @@ export default function AdminPage() {
       setStaffClubId("");
     } catch (err) {
       console.error("Error creando staff/gerente:", err);
-      setStaffError(
-        err instanceof Error ? err.message : "No pudimos crear la cuenta.",
-      );
+      setStaffError(mensajeDeFallo(err, "No pudimos crear la cuenta."));
     } finally {
       setStaffSubmitting(false);
     }
@@ -401,7 +392,7 @@ export default function AdminPage() {
         <ErroresRecientes />
 
         <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">Dashboard general</h2>
+          <h2 className="text-lg font-semibold">Resumen general</h2>
 
           {(loadingDashboard || loadingClubs) && (
             <p className="text-sm text-muted-foreground">Cargando...</p>
@@ -586,10 +577,10 @@ export default function AdminPage() {
           <h2 className="text-lg font-semibold">Alertas de reporte</h2>
           <EnlaceRevisionRps href="/admin/revision" className="self-start sm:w-auto" />
           <p className="text-xs text-muted-foreground">
-            Compara, por antro, qué % de las reservas con check-in
-            confirmado en los últimos 30 días tuvieron al menos un consumo
+            Compara, por antro, qué % de las reservas con entrada
+            confirmada en los últimos 30 días tuvieron al menos un consumo
             registrado, vía RP contra orgánicas. Una brecha grande es una
-            señal de posible sub-reporte de consumo, no una prueba —
+            señal de posible subreporte de consumo, no una prueba —
             investiga manualmente antes de actuar.
           </p>
 
@@ -637,7 +628,7 @@ export default function AdminPage() {
                         <p className="min-w-0 break-words font-medium">{club.nombre}</p>
                         {flagged && (
                           <Badge className="border-transparent bg-status-warn/15 text-status-warn">
-                            Posible sub-reporte
+                            Posible subreporte
                           </Badge>
                         )}
                       </div>
@@ -699,7 +690,7 @@ export default function AdminPage() {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="staff_email">Email</Label>
+                  <Label htmlFor="staff_email">Correo</Label>
                   <Input
                     id="staff_email"
                     type="email"
@@ -709,7 +700,7 @@ export default function AdminPage() {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="staff_password">Password temporal</Label>
+                  <Label htmlFor="staff_password">Contraseña temporal</Label>
                   <Input
                     id="staff_password"
                     type="password"

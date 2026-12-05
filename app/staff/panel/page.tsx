@@ -34,7 +34,8 @@ import { AvisoExistencias } from "@/components/inventario/aviso-existencias";
 import { EnlacePos } from "@/components/pos/enlace-pos";
 import { EnlaceClientes } from "@/components/clientes/enlace-clientes";
 import { EnlacesFase2 } from "@/components/inventario/enlaces-fase2";
-import { esErrorDeRed, mensajeParaUsuario, MENSAJE_SIN_CONEXION, type ErrorBase } from "@/lib/errores-base";
+import { esErrorDeRed, mensajeDeFallo, mensajeParaUsuario, MENSAJE_SIN_CONEXION, type ErrorBase } from "@/lib/errores-base";
+import { crearCuentaPersonal } from "@/lib/crear-cuenta-personal";
 import type { Club, ClubTable, Profile, Reservation } from "@/types";
 import { contarPendientes } from "@/lib/caja-cola";
 import { conLimite } from "@/lib/domain/caja-cola";
@@ -530,22 +531,13 @@ export default function StaffPanelPage() {
 
     setRpSubmitting(true);
     try {
-      const res = await fetch("/api/admin/create-staff", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: rpEmail.trim(),
-          password: rpPassword,
-          nombre: rpNombre.trim(),
-          role: "rp",
-          club_id: clubId,
-        }),
+      await crearCuentaPersonal({
+        email: rpEmail.trim(),
+        password: rpPassword,
+        nombre: rpNombre.trim(),
+        role: "rp",
+        club_id: clubId,
       });
-      const result = await res.json();
-
-      if (!res.ok || result.error) {
-        throw new Error(result.error ?? "No pudimos crear la cuenta.");
-      }
 
       setRpNombre("");
       setRpEmail("");
@@ -555,9 +547,7 @@ export default function StaffPanelPage() {
       console.error("Error creando RP:", err);
       // Los textos del servidor ya vienen en español (create-staff); si falló
       // la red, el de "sin conexión".
-      setRpError(
-        esErrorDeRed(err) ? MENSAJE_SIN_CONEXION : err instanceof Error ? err.message : "No pudimos crear la cuenta.",
-      );
+      setRpError(mensajeDeFallo(err, "No pudimos crear la cuenta."));
     } finally {
       setRpSubmitting(false);
     }
@@ -1038,7 +1028,7 @@ export default function StaffPanelPage() {
 
   if (scannerOpen) {
     return (
-      <div className="flex flex-1 flex-col items-center px-6 py-10">
+      <div className="flex flex-1 flex-col items-center px-4 py-6 sm:px-6 sm:py-10">
         <div className="flex w-full max-w-2xl flex-col gap-6">
           <Card className="w-full">
             <CardHeader>
@@ -1047,13 +1037,14 @@ export default function StaffPanelPage() {
                 Apunta la cámara al código QR de la reserva.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4 px-6 pb-6">
+            <CardContent className="flex flex-col gap-4 px-4 pb-6 sm:px-6">
               {scanState.status === "scanning" && (
                 <>
                   <div
                     id={QR_READER_ELEMENT_ID}
                     className="w-full overflow-hidden rounded-lg"
                   />
+                  {!camaraLista && <p role="status" className="text-sm text-muted-foreground">Abriendo la cámara…</p>}
                   <BotonLinterna escaner={html5QrCodeRef} listo={camaraLista} />
                 </>
               )}
@@ -1117,7 +1108,7 @@ export default function StaffPanelPage() {
 
               {scanState.status === "success" && (
                 <div className="flex flex-col gap-3">
-                  <p className="break-words text-sm text-status-ok">
+                  <p role="status" className="break-words text-sm text-status-ok">
                     ¡Entrada confirmada! {scanState.ficha.cliente_nombre} ·{" "}
                     {textoPersonas(scanState.ficha.personas)}
                   </p>
@@ -1150,7 +1141,7 @@ export default function StaffPanelPage() {
 
   if (attendanceScannerOpen) {
     return (
-      <div className="flex flex-1 flex-col items-center px-6 py-10">
+      <div className="flex flex-1 flex-col items-center px-4 py-6 sm:px-6 sm:py-10">
         <div className="flex w-full max-w-2xl flex-col gap-6">
           <Card className="w-full">
             <CardHeader>
@@ -1159,13 +1150,14 @@ export default function StaffPanelPage() {
                 Apunta la cámara al código QR personal del RP.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4 px-6 pb-6">
+            <CardContent className="flex flex-col gap-4 px-4 pb-6 sm:px-6">
               {attendanceScanState.status === "scanning" && (
                 <>
                   <div
                     id={QR_READER_ATTENDANCE_ELEMENT_ID}
                     className="w-full overflow-hidden rounded-lg"
                   />
+                  {!camaraAsistenciaLista && <p role="status" className="text-sm text-muted-foreground">Abriendo la cámara…</p>}
                   <BotonLinterna escaner={html5QrCodeAttendanceRef} listo={camaraAsistenciaLista} />
                 </>
               )}
@@ -1240,7 +1232,7 @@ export default function StaffPanelPage() {
 
               {attendanceScanState.status === "success" && (
                 <div className="flex flex-col gap-3">
-                  <p className="text-sm text-status-ok">
+                  <p role="status" className="break-words text-sm text-status-ok">
                     ¡Asistencia registrada! {attendanceScanState.nombre} —{" "}
                     {formatHora(attendanceScanState.scannedAt)}
                   </p>
@@ -1281,7 +1273,7 @@ export default function StaffPanelPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center px-6 py-10">
+    <div className="flex flex-1 flex-col items-center px-4 py-6 sm:px-6 sm:py-10">
       <div className="flex w-full max-w-2xl flex-col gap-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -1346,7 +1338,7 @@ export default function StaffPanelPage() {
               render={<Link href="/staff/equipo" />}
               nativeButton={false}
               variant="outline"
-              className="w-full"
+              className="h-auto min-h-11 w-full whitespace-normal py-2 text-center"
             >
               Equipo e invitaciones
             </Button>
@@ -1354,7 +1346,7 @@ export default function StaffPanelPage() {
               render={<Link href="/staff/nomina" />}
               nativeButton={false}
               variant="outline"
-              className="w-full"
+              className="h-auto min-h-11 w-full whitespace-normal py-2 text-center"
             >
               Nómina
             </Button>
@@ -1362,7 +1354,7 @@ export default function StaffPanelPage() {
               render={<Link href="/grupo" />}
               nativeButton={false}
               variant="outline"
-              className="w-full"
+              className="h-auto min-h-11 w-full whitespace-normal py-2 text-center"
             >
               Resumen de mi antro
             </Button>
@@ -1370,7 +1362,7 @@ export default function StaffPanelPage() {
               render={<Link href="/staff/exportar" />}
               nativeButton={false}
               variant="outline"
-              className="w-full"
+              className="h-auto min-h-11 w-full whitespace-normal py-2 text-center"
             >
               Descargar reportes
             </Button>
@@ -1438,7 +1430,7 @@ export default function StaffPanelPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="rp_email">Email</Label>
+                <Label htmlFor="rp_email">Correo</Label>
                 <Input
                   id="rp_email"
                   type="email"
@@ -1452,7 +1444,7 @@ export default function StaffPanelPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="rp_password">Password temporal</Label>
+                <Label htmlFor="rp_password">Contraseña temporal</Label>
                 <Input
                   id="rp_password"
                   type="password"
@@ -1490,9 +1482,9 @@ export default function StaffPanelPage() {
             <div className="flex flex-col gap-2">
               {misRPs.map((rp) => (
                 <Card key={rp.id}>
-                  <CardContent className="flex items-center justify-between px-5 py-3 text-sm">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">{rp.nombre}</span>
+                  <CardContent className="flex items-center justify-between gap-2 px-5 py-3 text-sm">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="break-words font-medium">{rp.nombre}</span>
                       <Badge
                         className={
                           rp.activo
@@ -1643,14 +1635,14 @@ export default function StaffPanelPage() {
               return (
                 <Card key={s.id}>
                   <CardContent className="flex flex-col gap-2 px-5 py-3 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="min-w-0 break-words font-medium">
                         {rp?.nombre ?? "RP"}
                       </span>
                       {attendance ? (
                         <Badge className="border-transparent bg-status-ok/12 text-status-ok">
-                          Llegó a las {formatHora(attendance.scanned_at)} (
-                          {attendance.metodo})
+                          Llegó a las {formatHora(attendance.scanned_at)}{" "}
+                          ({attendance.metodo === "qr" ? "por QR" : "manual"})
                         </Badge>
                       ) : (
                         <Button

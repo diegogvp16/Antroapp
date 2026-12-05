@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { registrarError } from "@/lib/log";
+import { registrarError, conPeticion } from "@/lib/log";
 import { AVISO_CONTRASENA_TEMPORAL, tieneContrasenaTemporal } from "@/lib/contrasena-temporal";
+import { ROLES_CREABLES, leerAltaPersonal, type RolCreable } from "@/lib/domain/alta-personal";
 
 // Esta ruta crea cuentas con la service role key, así que antes de tocar
 // nada verifica QUIÉN llama (sesión por cookie) y si tiene permiso para
@@ -21,9 +22,6 @@ const supabaseAdmin = createServiceClient(
   { auth: { autoRefreshToken: false, persistSession: false } },
 );
 
-const ROLES_CREABLES = ["staff", "gerente", "rp"] as const;
-type RolCreable = (typeof ROLES_CREABLES)[number];
-
 const ROLES_PERMITIDOS_POR_ROL: Record<string, readonly RolCreable[]> = {
   admin: ROLES_CREABLES,
   dueno: ROLES_CREABLES,
@@ -31,7 +29,7 @@ const ROLES_PERMITIDOS_POR_ROL: Record<string, readonly RolCreable[]> = {
   gerente: ["rp"],
 };
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   try {
     // 1) ¿Quién llama? La sesión viaja en la cookie del navegador.
     const supabase = await createClient();
@@ -73,20 +71,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const { email, password, nombre, role, club_id } = await request.json();
-
-    if (!email || !password || !nombre || !role || !club_id) {
-      return NextResponse.json(
-        { error: "Faltan campos requeridos." },
-        { status: 400 },
-      );
-    }
-    if (!ROLES_CREABLES.includes(role)) {
-      return NextResponse.json(
-        { error: "El rol debe ser 'staff', 'gerente' o 'rp'." },
-        { status: 400 },
-      );
-    }
+    // Forma y tipos con zod (lib/domain/alta-personal.ts): campos requeridos,
+    // rol creable y club_id con forma de uuid.
+    const entrada = leerAltaPersonal(await request.json().catch(() => null));
+    if (!entrada.ok) return NextResponse.json({ error: entrada.error }, { status: 400 });
+    const { email, password, nombre, role, club_id } = entrada.datos;
 
     // 3) ¿Su rol puede crear ESE rol?
     const rolesPermitidos = ROLES_PERMITIDOS_POR_ROL[quienLlama.role];
@@ -186,7 +175,7 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
-}
+});
 
 // Mensaje para quien da de alta la cuenta, sin textos internos de Supabase.
 function mensajeAltaCuenta(error: { code?: string; message?: string; status?: number } | null): string {
