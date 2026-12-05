@@ -66,3 +66,21 @@ export function dif(a, b, n = 6) {
   const sa = new Set(a), sb = new Set(b);
   return [...a.filter((l) => !sb.has(l)).slice(0, n).map((l) => "- " + l), ...b.filter((l) => !sa.has(l)).slice(0, n).map((l) => "+ " + l)].map((l) => l.slice(0, 160));
 }
+
+// Los ensayos empiezan revirtiendo la cadena completa: solo tiene sentido si
+// dev la tiene completa. Si quedó a medias (por ejemplo, un ensayo anterior
+// se cortó), revertir otra vez falla en un rollback y los que traen su propio
+// begin/commit dejan cambios sueltos. Se niega y dice cómo volver.
+export async function exigirCadenaCompleta(pases = [2, 3, 4]) {
+  const { detectar } = await import("../pase-reversa.mjs");
+  const malos = [];
+  for (const n of pases) {
+    const { bloques } = await detectar(n, "dev");
+    for (const b of bloques) if (b.estado !== "aplicado" && b.estado !== "no_va") malos.push(`${b.id} ${b.estado}`);
+  }
+  if (malos.length) {
+    console.error(`Dev no tiene la cadena de pases completa (${malos.join(", ")}): el ensayo no arranca.\n`
+      + "Ver el estado: node scripts/pase-verificar.mjs --origen=dev. Completarla aplicando los pasos que faltan, en orden.");
+    process.exit(1);
+  }
+}

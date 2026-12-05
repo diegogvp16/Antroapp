@@ -865,3 +865,9 @@ Por prioridad:
   commitear; ESLint ignora `.next-*/`.
 - **En JS, `texto.replace(a, b)` interpreta `$$` en `b`** (deja un solo
   `$`): al generar SQL con reemplazos, usar `replace(a, () => b)`.
+- **Un rollback con su propio `begin … commit` queda confirmado aunque el
+  siguiente falle.** Revertir una cadena de pases que no está completa deja
+  cambios sueltos: los ensayos se niegan a empezar si dev no la tiene completa
+  (`exigirCadenaCompleta`, `scripts/dev/pases-util.mjs`). Y no detener tareas
+  en segundo plano mientras corre un ensayo: el del 04/12/2026 murió a la mitad
+  (dev se recuperó reaplicando por pasos hasta igualar la foto inicial).

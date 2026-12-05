@@ -28,7 +28,7 @@ import path from "node:path";
 import { conectarProdLectura } from "../db/conexion.mjs";
 import { PASES, pasosDe, bloquesDe, archivoBloque } from "../pases/definicion.mjs";
 import { huellasCatalogo, diferencias } from "../pases/huellas.mjs";
-import { RAIZ, aplicarArchivo, aplicarRuta, fotoEsquema, huellasDev, igual, dif, seg } from "./pases-util.mjs";
+import { RAIZ, exigirCadenaCompleta, aplicarArchivo, aplicarRuta, fotoEsquema, huellasDev, igual, dif, seg } from "./pases-util.mjs";
 
 const fase2 = !process.argv.includes("--sin-fase2");
 const PEDIDOS = (process.argv.find((a) => a.startsWith("--pases="))?.slice(8) ?? "2,3,4").split(",").map(Number);
@@ -52,6 +52,7 @@ function mismaFoto(a, b, que) {
 // La versión por pasos de producción: los índices con CONCURRENTLY.
 const archivoPorPasos = (p) => p.archivoProd ?? p.archivo;
 
+await exigirCadenaCompleta();
 const inicial = await foto("inicial");
 console.log(`Dev al empezar: ${inicial.esquema.length} líneas de esquema, ${Object.keys(inicial.huellas).length} objetos.`);
 

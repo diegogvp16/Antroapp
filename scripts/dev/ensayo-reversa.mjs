@@ -22,7 +22,7 @@ import path from "node:path";
 import { PASES, pasosDe, bloquesDe, archivoBloque } from "../pases/definicion.mjs";
 import { diferencias } from "../pases/huellas.mjs";
 import { detectar, planDesdeEstados, estadosPorFallo } from "../pase-reversa.mjs";
-import { RAIZ, leer, leerSql, sentencias, porSentencias, aplicarTexto, aplicarArchivo, aplicarRuta, fotoEsquema, huellasDev, igual, dif, seg } from "./pases-util.mjs";
+import { RAIZ, exigirCadenaCompleta, leer, leerSql, sentencias, porSentencias, aplicarTexto, aplicarArchivo, aplicarRuta, fotoEsquema, huellasDev, igual, dif, seg } from "./pases-util.mjs";
 import { conectarDevEscritura } from "../db/conexion.mjs";
 
 const DIR = path.join(RAIZ, "backups", "ensayo-reversa");
@@ -62,6 +62,7 @@ async function pegarPlan(plan) {
 }
 const unidades = (plan) => plan.map((x) => x.unidad).join(" ");
 
+await exigirCadenaCompleta();
 const inicial = await foto("inicial");
 console.log("-- Revertir la cadena completa por pasos (4 → 3 → 2)");
 for (const n of [4, 3, 2]) for (const p of [...pasosDe(n, { fase2: true })].reverse()) await aplicarArchivo(porPasos(p) + "-rollback");
