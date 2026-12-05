@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { clienteServicio, hashTexto, hashesTexto, ipDe } from "@/lib/supabase/servicio";
-import { registrarError } from "@/lib/log";
+import { conPeticion, idPeticion, registrarError } from "@/lib/log";
 import { revisarPicoErrores } from "@/lib/alertas";
 import { rutaSinParametros, sinDatosPersonales } from "@/lib/domain/sanitizar";
+import { contextoDelNavegador, contextoDelServidor } from "@/lib/domain/contexto-error";
 
 // Aviso de errores de la app: las pantallas de error (app/error.tsx y
 // app/global-error.tsx) mandan aquí lo que falló. Se guarda recortado en
@@ -14,7 +15,7 @@ const MAX_POR_IP = 20;
 const VENTANA_MS = 10 * 60_000;
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : null);
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   let cuerpo: Record<string, unknown> = {};
   try {
     const crudo = await request.text();
@@ -43,7 +44,23 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const { error } = await admin.from("app_errores").insert({
+  // Contexto sin datos personales (lib/domain/contexto-error.ts): del
+  // navegador solo los campos de la lista; del servidor, versión, rol y antro.
+  const perfil = user
+    ? (await admin.from("profiles").select("role, club_id").eq("id", user.id).maybeSingle()).data
+    : null;
+  const contexto = {
+    ...contextoDelNavegador(cuerpo.contexto),
+    ...contextoDelServidor({
+      commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
+      entorno: process.env.VERCEL_ENV ?? null,
+      rol: perfil?.role ?? null,
+      clubId: perfil?.club_id ?? null,
+      peticion: idPeticion(request),
+    }),
+  };
+
+  const fila = {
     mensaje,
     ruta: (() => {
       const r = texto(cuerpo.ruta, 300);
@@ -58,7 +75,10 @@ export async function POST(request: Request) {
     navegador: (request.headers.get("user-agent") ?? "").slice(0, 300),
     usuario_id: user?.id ?? null,
     ip_hash: ipHash,
-  });
+  };
+  let { error } = await admin.from("app_errores").insert({ ...fila, contexto });
+  // Sin la columna (sql/post-junta-7/10 aún no aplicado): se guarda como antes.
+  if (error && (error.code === "PGRST204" || error.code === "42703")) ({ error } = await admin.from("app_errores").insert(fila));
   if (error) {
     registrarError("errores: guardar", error);
     return NextResponse.json({ ok: false }, { status: 500 });
@@ -66,4 +86,4 @@ export async function POST(request: Request) {
   // Con la bandera de alertas: correo al admin si hay un pico (una vez por hora).
   await revisarPicoErrores(admin);
   return NextResponse.json({ ok: true });
-}
+});

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { clienteServicio, hashTexto, hashesTexto, ipDe } from "@/lib/supabase/servicio";
-import { registrarError } from "@/lib/log";
+import { registrarError, conPeticion } from "@/lib/log";
 import { ACEPTACIONES_POR_IP_HORA, CONSULTAS_POR_IP_HORA, esquemaAceptar } from "@/lib/domain/invitaciones";
 
 // Página pública /invitacion/<token>: consultar la invitación y aceptarla.
@@ -35,7 +35,7 @@ const NO_SIRVE: Record<Exclude<Invitacion["estado"], "pendiente">, string> = {
   revocada: "Esta invitación fue cancelada. Pide una nueva a quien te invitó.",
 };
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   try {
     let cuerpo: unknown;
     try {
@@ -134,4 +134,4 @@ export async function POST(request: Request) {
     registrarError("invitacion: inesperado", e);
     return responder({ error: "Error inesperado del servidor." }, 500);
   }
-}
+});

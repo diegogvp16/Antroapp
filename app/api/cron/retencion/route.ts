@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { clienteServicio } from "@/lib/supabase/servicio";
-import { registrarError } from "@/lib/log";
+import { registrarError, conPeticion } from "@/lib/log";
 import { retencionActiva } from "@/lib/retencion";
 
 // Tarea diaria de retención (Vercel Cron; la entrada va en vercel.json).
@@ -20,7 +20,7 @@ function autorizado(request: Request): boolean {
   return esperado.length === dado.length && timingSafeEqual(esperado, dado);
 }
 
-export async function GET(request: Request) {
+export const GET = conPeticion(async function get(request: Request) {
   if (!autorizado(request)) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
   if (!retencionActiva()) return NextResponse.json({ omitido: "retención apagada" });
   const { data, error } = await clienteServicio().rpc("retencion_purgar", { p_simular: false });
@@ -29,4 +29,4 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Falló la purga." }, { status: 500 });
   }
   return NextResponse.json({ ok: true, resultado: data });
-}
+});

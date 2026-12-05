@@ -129,6 +129,45 @@ Apagarlas: quita `ALERTAS_CORREO`.
    Rollback del código, y el SQL al día siguiente con calma.
 4. Avisa a los gerentes por WhatsApp qué pasa y cuándo esperas que regrese.
 
+### Qué mirar cuando algo falla en una noche (en este orden)
+
+Agregado el 04/12/2026 (rama `post-junta-7`). Lo marcado **(post-junta-7)**
+existe cuando ese código esté en producción.
+
+1. **¿A quién le pasa?** Pide al gerente la pantalla exacta (captura), la
+   hora y si le pasa a todos los teléfonos o a uno. Uno solo con «No hubo
+   conexión con el servidor» casi siempre es la señal o el WiFi del antro: la
+   caja guarda en el teléfono lo que no se pudo mandar y lo reintenta solo
+   con su clave de idempotencia. **No** capturar de nuevo lo que ya está en
+   la cola (se duplicaría a mano).
+2. **`/api/salud`** **(pase 2)**: `ok` → la app y la base responden; el
+   problema es de una pantalla o de un dato. `sin_base` → Supabase.
+3. **`/admin` → «Errores recientes»**: busca el error por ruta y hora.
+   **(post-junta-7, con `sql/post-junta-7/10` aplicado)** cada grupo dice
+   además rol, versión del deploy (los 7 primeros caracteres del commit),
+   «sin conexión» si el teléfono estaba sin red y «app instalada». Si la
+   versión no es la del último deploy, ese teléfono trae la app vieja en
+   caché: que cierre y vuelva a abrir la app.
+4. **Vercel → Logs** (Level: Error), filtrando por la etiqueta del error
+   (`registro: signUp`, `alta-club: createUser`, `stripe-webhook: …`; todas
+   en `app/api/`). **(post-junta-7)** Cada línea trae `peticion`: es el
+   `x-vercel-id` de esa petición. Búscalo en Logs para ver la petición
+   completa (ruta, estado, duración) junto con todo lo que registró. Los logs
+   solo traen códigos y tipos, nunca correos, teléfonos ni mensajes de la
+   base.
+5. **¿Fue un deploy?** Vercel → Deployments: si el error empezó justo
+   después de un deploy, **Instant Rollback** y se revisa de día.
+6. **¿Fue un SQL?** Solo si hubo un pase ese día:
+   `node scripts/pase-verificar.mjs` (solo lectura) dice qué quedó aplicado o
+   a medias; `node scripts/pase-reversa.mjs` da el orden de rollbacks. A media
+   noche no se revierte SQL salvo que la caja esté caída por él
+   (`docs/pase-2-consolidado.md`, «Rollback»).
+7. **Cifras de caja raras** (una mesa no cuadra, una comisión que no
+   aparece): no se corrige a mano en la base. Se anula y se vuelve a capturar
+   con motivo desde la caja. Al día siguiente, en dev, se reproduce el caso
+   con `node scripts/verificar-cuadre.mjs` (solo dev, solo lectura), que
+   compara caja, cuadres, comisiones, nómina y /grupo al centavo.
+
 ### Después
 
 1. Anota qué pasó, desde cuándo, qué se hizo y qué se perdió (si algo).

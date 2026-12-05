@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { clienteServicio } from "@/lib/supabase/servicio";
+import { conPeticion, registrarError } from "@/lib/log";
 
 // Primer inicio de una cuenta creada con contraseña temporal (alta de antros:
 // app_metadata.debe_cambiar). Cambia la contraseña y quita la marca en un
@@ -10,7 +11,7 @@ import { clienteServicio } from "@/lib/supabase/servicio";
 
 const MINIMO = 8;
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -38,11 +39,11 @@ export async function POST(request: Request) {
   });
   if (error) {
     const debil = error.code === "weak_password" || /password/i.test(error.message);
-    console.error("cambiar-contrasena:", error.code ?? error.status);
+    registrarError("cambiar-contrasena", error);
     return NextResponse.json(
       { error: debil ? "Esa contraseña es muy común o muy corta. Elige otra." : "No pudimos cambiar tu contraseña. Intenta de nuevo." },
       { status: 400 },
     );
   }
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-}
+});

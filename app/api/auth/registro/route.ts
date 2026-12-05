@@ -11,6 +11,7 @@ import {
   REGISTROS_POR_IP_HORA,
   decidirCaptcha,
 } from "@/lib/domain/captcha";
+import { conPeticion, registrarError } from "@/lib/log";
 
 // Registro de cliente o de dueño PASANDO POR EL SERVIDOR. Solo se usa con la
 // bandera del CAPTCHA encendida (lib/captcha.ts); apagada, /cliente/signup y
@@ -47,7 +48,7 @@ const esquema = z.discriminatedUnion("tipo", [
 
 const GENERICO = "No pudimos crear tu cuenta. Intenta de nuevo en unos segundos.";
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   if (!captchaActivo()) {
     // Con la bandera apagada esta ruta no existe para la app.
     return NextResponse.json({ error: "No disponible." }, { status: 404 });
@@ -87,7 +88,7 @@ export async function POST(request: Request) {
   const { count, error: errCuenta } = await (ipHashes.length === 1 ? qCuenta.eq("ip_hash", ipHash) : qCuenta.in("ip_hash", ipHashes))
     .gte("creado_en", new Date(Date.now() - 3_600_000).toISOString());
   if (errCuenta) {
-    console.error("registro: contar intentos", errCuenta.code);
+    registrarError("registro: contar intentos", errCuenta);
     return NextResponse.json({ error: GENERICO }, { status: 500 });
   }
   if ((count ?? 0) > (degradado ? DEGRADADO_REGISTROS_POR_IP_HORA : REGISTROS_POR_IP_HORA)) {
@@ -108,7 +109,7 @@ export async function POST(request: Request) {
     }
     if (error?.code === "email_address_invalid") return NextResponse.json({ error: "Revisa tu correo: no parece válido." }, { status: 400 });
     if (error?.code === "weak_password") return NextResponse.json({ error: "Esa contraseña es muy común o muy corta. Elige otra." }, { status: 400 });
-    console.error("registro: signUp", error?.code ?? error?.status);
+    registrarError("registro: signUp", error);
     return NextResponse.json({ error: GENERICO }, { status: 500 });
   }
   const usuario = data.user;
@@ -152,14 +153,14 @@ export async function POST(request: Request) {
   }
   if (fallo) {
     // 4. Nada a medias.
-    console.error("registro: perfil o antro", fallo.code);
+    registrarError("registro: perfil o antro", fallo);
     if (data.session) await supabase.auth.signOut();
     // Solo se deshace una cuenta creada en ESTA petición.
     if (recienCreada) {
       const borrar = await admin.auth.admin.deleteUser(usuario.id);
-      if (borrar.error) console.error("registro: no se pudo deshacer la cuenta", borrar.error.code);
+      if (borrar.error) registrarError("registro: no se pudo deshacer la cuenta", borrar.error);
     }
     return NextResponse.json({ error: GENERICO }, { status: 500 });
   }
   return NextResponse.json({ ok: true, sesion: !!data.session });
-}
+});

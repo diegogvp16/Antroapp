@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { BUCKET_VERIFICACION, validarMotivoRechazo } from "@/lib/verificacion";
-import { registrarError } from "@/lib/log";
+import { registrarError, conPeticion } from "@/lib/log";
 import { tieneContrasenaTemporal } from "@/lib/contrasena-temporal";
 
 // Rechaza la verificación de un antro. Usa la service role key porque tiene
@@ -22,7 +22,7 @@ const supabaseAdmin = createServiceClient(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   try {
     // 1) ¿Quién llama? La sesión viaja en la cookie del navegador.
     const supabase = await createClient();
@@ -141,4 +141,4 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
-}
+});

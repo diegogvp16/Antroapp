@@ -7,15 +7,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatearFechaLarga } from "@/lib/fechas";
+import { describirContexto, type ContextoError } from "@/lib/domain/contexto-error";
 
 interface ErrorApp {
   id: number;
   creado_en: string;
   ruta: string | null;
   mensaje: string;
+  contexto?: ContextoError | null;
 }
 
-type Grupo = { clave: string; mensaje: string; ruta: string | null; veces: number; ultimo: string };
+type Grupo = { clave: string; mensaje: string; ruta: string | null; veces: number; ultimo: string; contexto: string };
 
 const horaMx = new Intl.DateTimeFormat("es-MX", {
   timeZone: "America/Mexico_City",
@@ -35,14 +37,19 @@ export function ErroresRecientes() {
   async function cargar() {
     setCargando(true);
     setFallo(null);
-    const { data, error } = await createClient()
+    const leer = (columnas: string) => createClient()
       .from("app_errores")
-      .select("id, creado_en, ruta, mensaje")
+      .select(columnas)
       .gte("creado_en", new Date(Date.now() - 7 * DIA_MS).toISOString())
       .order("creado_en", { ascending: false })
       .limit(500);
+    let { data, error } = await leer("id, creado_en, ruta, mensaje, contexto");
+    // Sin la columna contexto (sql/post-junta-7/10 aún no aplicado), como antes.
+    if (error?.code === "42703") ({ data, error } = await leer("id, creado_en, ruta, mensaje"));
     if (error) setFallo(mensajeParaUsuario(error, "No pudimos cargar los errores."));
-    else setErrores((data ?? []) as ErrorApp[]);
+    // SAFETY: las columnas se eligen en tiempo de ejecución (con o sin contexto), así que
+    // supabase-js no puede inferir el tipo; son las de ErrorApp (contexto es opcional).
+    else setErrores((data ?? []) as unknown as ErrorApp[]);
     setCargando(false);
   }
 
@@ -59,7 +66,7 @@ export function ErroresRecientes() {
       const clave = `${e.mensaje}|${e.ruta ?? ""}`;
       const g = mapa.get(clave);
       if (g) g.veces++;
-      else mapa.set(clave, { clave, mensaje: e.mensaje, ruta: e.ruta, veces: 1, ultimo: e.creado_en });
+      else mapa.set(clave, { clave, mensaje: e.mensaje, ruta: e.ruta, veces: 1, ultimo: e.creado_en, contexto: describirContexto(e.contexto) });
     }
     return { grupos: [...mapa.values()].slice(0, 20), en24h: n24 };
   }, [errores]);
@@ -95,6 +102,7 @@ export function ErroresRecientes() {
                 <p className="text-xs text-muted-foreground">
                   Último: {formatearFechaLarga(g.ultimo)}, {horaMx.format(new Date(g.ultimo))}
                   {g.ruta ? ` · ${g.ruta}` : ""}
+                  {g.contexto ? ` · ${g.contexto}` : ""}
                 </p>
               </div>
             ))}

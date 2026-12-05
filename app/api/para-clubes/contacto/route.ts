@@ -4,6 +4,7 @@ import { captchaActivo } from "@/lib/captcha";
 import { verificarTurnstile } from "@/lib/captcha-servidor";
 import { decidirCaptcha } from "@/lib/domain/captcha";
 import { clienteServicio, ipDe } from "@/lib/supabase/servicio";
+import { conPeticion, registrarError } from "@/lib/log";
 
 // Formulario de contacto de /para-clubes CON CAPTCHA. Solo existe con la
 // bandera NEXT_PUBLIC_CAPTCHA_TURNSTILE encendida; apagada, el formulario va
@@ -32,7 +33,7 @@ const esquema = z.object({
 
 const GENERICO = "No pudimos enviar tus datos. Intenta de nuevo en unos minutos.";
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   if (!captchaActivo()) return NextResponse.json({ error: "No disponible." }, { status: 404 });
   let cuerpo: unknown;
   try {
@@ -58,8 +59,8 @@ export async function POST(request: Request) {
   if (error) {
     // Los avisos de la base (P0001) se muestran tal cual; lo demás, genérico.
     if (error.code === "P0001") return NextResponse.json({ error: error.message }, { status: 400 });
-    console.error("para-clubes: error al guardar el contacto", error.code ?? "");
+    registrarError("para-clubes: guardar el contacto", error);
     return NextResponse.json({ error: GENERICO }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
-}
+});

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { clienteServicio } from "@/lib/supabase/servicio";
 import { AVISO_CONTRASENA_TEMPORAL, tieneContrasenaTemporal } from "@/lib/contrasena-temporal";
 import { cuentasNuevas, esquemaAltaClub, erroresPorCampo, payloadSql, type CuentaNueva } from "@/lib/domain/alta-club";
+import { conPeticion, registrarAviso } from "@/lib/log";
 
 // Alta de un antro nuevo con su equipo, desde /admin/alta-antro. SOLO admin.
 //
@@ -32,7 +33,7 @@ const CONCURRENCIA = 6;
 const SIN_CACHE = { "Cache-Control": "no-store" };
 const responder = (cuerpo: object, status = 200) => NextResponse.json(cuerpo, { status, headers: SIN_CACHE });
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
       const res = await Promise.all(lista.slice(i, i + CONCURRENCIA).map((id) => admin.auth.admin.deleteUser(id)));
       fallidas += res.filter((x) => x.error).length;
     }
-    if (fallidas) console.error(`alta-club ${altaId}: ${fallidas} cuentas sin borrar`);
+    if (fallidas) registrarAviso("alta-club: cuentas sin borrar", { alta: altaId, fallidas });
     return fallidas;
   };
   const avisoHuerfanas = (n: number) =>
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
     const fallo = resultados.find((x) => x.error);
     if (fallo) {
       const sinBorrar = await borrarCreadas();
-      console.error(`alta-club ${altaId}: createUser`, fallo.error?.code ?? fallo.error?.status);
+      registrarAviso("alta-club: createUser", { alta: altaId, codigo: fallo.error?.code ?? fallo.error?.status ?? null });
       return responder({ error: mensajeCuenta(fallo.c.correo, fallo.error) + avisoHuerfanas(sinBorrar) }, 400);
     }
   }
@@ -129,13 +130,13 @@ export async function POST(request: Request) {
     // responde con la llave "rp". Sin ella (SQL viejo), el antro se creó
     // pero sin reglas: se avisa en vez de callarlo.
     if (data && typeof data === "object" && !("rp" in data)) {
-      console.error(`alta-club ${altaId}: la base no guardó las reglas de RPs (falta sql/post-junta-2/10)`);
+      registrarAviso("alta-club: la base no guardó las reglas de RPs (falta sql/post-junta-2/10)", { alta: altaId });
       return exito(data, "El antro se creó, pero las reglas de RPs y los permisos de caja NO se guardaron (falta actualizar la base). Configúralas en el panel del dueño.");
     }
     // Igual con el clon: la versión que copia el catálogo (post-junta-2/11)
     // responde con la llave "clon".
     if (alta.clonar_de && data && typeof data === "object" && !("clon" in data)) {
-      console.error(`alta-club ${altaId}: la base no copió el catálogo (falta sql/post-junta-2/11)`);
+      registrarAviso("alta-club: la base no copió el catálogo (falta sql/post-junta-2/11)", { alta: altaId });
       return exito(data, "El antro se creó con la configuración del origen, pero el catálogo de productos NO se copió (falta actualizar la base).");
     }
     return exito(data);
@@ -147,10 +148,10 @@ export async function POST(request: Request) {
     if (guardada) return exito({ club_id: guardada.club_id });
   }
   const sinBorrar = await borrarCreadas();
-  console.error(`alta-club ${altaId}: admin_alta_club`, error.code);
+  registrarAviso("alta-club: admin_alta_club", { alta: altaId, codigo: error.code ?? null });
   const mensaje = error.code === "P0001" ? error.message : "No se pudo dar de alta el antro. No se guardó nada; intenta de nuevo.";
   return responder({ error: mensaje + avisoHuerfanas(sinBorrar) }, 400);
-}
+});
 
 // 14 caracteres legibles: sin 0/O ni 1/l/I, con mayúscula, minúscula y número.
 function contrasenaTemporal(): string {

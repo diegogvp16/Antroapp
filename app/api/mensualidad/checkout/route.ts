@@ -3,18 +3,20 @@ import { clienteServicio } from "@/lib/supabase/servicio";
 import { stripeServidor } from "@/lib/mensualidad/stripe";
 import { autorizarMensualidad, origenDe } from "@/lib/mensualidad/autorizar";
 import { pagoPendienteEnStripe } from "@/lib/domain/mensualidad";
+import { conPeticion, registrarAviso } from "@/lib/log";
+import { sinDatosPersonales } from "@/lib/domain/sanitizar";
 
 // Abre Stripe Checkout para suscribir un antro a un plan. Solo el dueño del
 // antro (o el admin). El estado NO se cambia aquí: lo pone el webhook cuando
 // Stripe confirma el pago.
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   const cuerpo = (await request.json().catch(() => ({}))) as { club_id?: unknown; plan_id?: unknown };
   const quien = await autorizarMensualidad(cuerpo.club_id);
   if (!quien.ok) return NextResponse.json({ error: quien.error }, { status: quien.status });
   const st = stripeServidor();
   if (!st.ok) {
-    console.error("mensualidad-checkout:", st.motivo);
+    registrarAviso("mensualidad-checkout: no disponible", { motivo: st.motivo });
     return NextResponse.json({ error: "La mensualidad todavía no está configurada." }, { status: 503 });
   }
 
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
     if (!sesion.url) throw new Error("sin url");
     return NextResponse.json({ url: sesion.url });
   } catch (e) {
-    console.error("mensualidad-checkout: Stripe", e instanceof Error ? e.message.slice(0, 120) : "error");
+    registrarAviso("mensualidad-checkout: Stripe", { mensaje: e instanceof Error ? sinDatosPersonales(e.message.slice(0, 120)) : "error" });
     return NextResponse.json({ error: "No pudimos abrir el pago. Intenta de nuevo en unos minutos." }, { status: 502 });
   }
-}
+});

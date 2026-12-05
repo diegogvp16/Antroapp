@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { clienteServicio } from "@/lib/supabase/servicio";
-import { registrarError } from "@/lib/log";
+import { registrarError, conPeticion } from "@/lib/log";
 import { esquemaImportarPersonal, revisarFilasPersonal, type ResultadoImportarPersonal } from "@/lib/domain/importar-personal";
 import { emitirYEnviarLote } from "./enviar-lote";
 
@@ -32,7 +32,7 @@ export const maxDuration = 60;
 const NO_CACHE = { "Cache-Control": "no-store" };
 const responder = (cuerpo: object, status = 200) => NextResponse.json(cuerpo, { status, headers: NO_CACHE });
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   const inicio = Date.now();
   try {
     const supabase = await createClient();
@@ -118,4 +118,4 @@ export async function POST(request: Request) {
     registrarError("importar personal: inesperado", e);
     return responder({ error: "Error inesperado del servidor." }, 500);
   }
-}
+});

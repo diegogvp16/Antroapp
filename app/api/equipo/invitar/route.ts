@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { clienteServicio } from "@/lib/supabase/servicio";
 import { enviarCorreo } from "@/lib/correo";
-import { registrarError } from "@/lib/log";
+import { registrarError, conPeticion } from "@/lib/log";
 import {
   avisoEnvio,
   enlaceInvitacion,
@@ -28,7 +28,7 @@ import {
 const NO_CACHE = { "Cache-Control": "no-store" };
 const responder = (cuerpo: object, status = 200) => NextResponse.json(cuerpo, { status, headers: NO_CACHE });
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   try {
     const supabase = await createClient();
     const {
@@ -101,4 +101,4 @@ export async function POST(request: Request) {
     registrarError("invitar: inesperado", e);
     return responder({ error: "Error inesperado del servidor." }, 500);
   }
-}
+});
