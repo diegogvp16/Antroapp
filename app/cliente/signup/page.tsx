@@ -167,7 +167,7 @@ export default function ClienteSignupPage() {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Correo</Label>
               <Input
                 id="email"
                 type="email"
@@ -208,7 +208,7 @@ export default function ClienteSignupPage() {
                   href="/cliente/login"
                   className="font-medium underline underline-offset-4"
                 >
-                  Intenta iniciar sesión en su lugar
+                  Mejor inicia sesión
                 </Link>
               </p>
             )}

@@ -61,7 +61,7 @@ export function CoverCampo({
             type="text"
             inputMode="decimal"
             autoComplete="off"
-            placeholder="ej. 350"
+            placeholder="Ej. 350"
             value={monto}
             disabled={disabled}
             aria-describedby={idAyuda}

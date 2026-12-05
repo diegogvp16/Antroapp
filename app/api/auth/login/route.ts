@@ -13,7 +13,7 @@ import {
 } from "@/lib/domain/login";
 import { captchaActivo, modoCaptcha } from "@/lib/captcha";
 import { verificarTurnstile } from "@/lib/captcha-servidor";
-import { registrarError } from "@/lib/log";
+import { registrarError, conPeticion } from "@/lib/log";
 import {
   DEGRADADO_MAX_FALLOS_POR_CORREO_E_IP,
   DEGRADADO_MAX_FALLOS_POR_IP,
@@ -38,10 +38,10 @@ import {
 // no responde, se deja pasar con límites más estrictos (modo degradado). En
 // modo "supabase" el token se le pasa a Supabase Auth, que lo verifica.
 
-const ERROR_GENERICO = "Email o contraseña incorrectos.";
+const ERROR_GENERICO = "Correo o contraseña incorrectos.";
 const CUENTAS_DE_TRABAJO = ["rp", "staff", "gerente"];
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   let email = "";
   let password = "";
   let captchaToken: unknown = null;
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     // Cuerpo inválido: se trata como datos vacíos.
   }
   if (!email || !password || email.length > 254 || password.length > 200) {
-    return NextResponse.json({ error: "Ingresa tu email y contraseña." }, { status: 400 });
+    return NextResponse.json({ error: "Ingresa tu correo y contraseña." }, { status: 400 });
   }
 
   // CAPTCHA (solo con la bandera encendida).
@@ -130,9 +130,9 @@ export async function POST(request: Request) {
   const { data: perfil } = await admin.from("profiles").select("role, activo").eq("id", data.user.id).maybeSingle();
   if (perfil && CUENTAS_DE_TRABAJO.includes(perfil.role) && perfil.activo !== true) {
     await supabase.auth.signOut();
-    return NextResponse.json({ error: "Tu cuenta ha sido desactivada, contacta al antro." }, { status: 403 });
+    return NextResponse.json({ error: "Tu cuenta está dada de baja. Habla con el antro." }, { status: 403 });
   }
   // Cuenta creada con contraseña temporal (alta de antros): que la cambie.
   const debeCambiar = data.user.app_metadata?.debe_cambiar === true;
   return NextResponse.json({ ok: true, userId: data.user.id, ...(debeCambiar ? { debeCambiar: true } : {}) });
-}
+});

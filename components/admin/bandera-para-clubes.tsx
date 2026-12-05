@@ -128,7 +128,7 @@ export function BanderaParaClubes() {
               puede mandarlo directo con la llave pública.{" "}
               {turnstile
                 ? "El CAPTCHA está encendido en esta versión de la app."
-                : "El CAPTCHA está apagado en esta versión de la app (NEXT_PUBLIC_CAPTCHA_TURNSTILE): no se puede exigir, porque el formulario dejaría de funcionar."}
+                : "El CAPTCHA está apagado en esta versión de la app: no se puede exigir, porque el formulario dejaría de funcionar."}
             </p>
             {captcha.activa && !turnstile && (
               <p role="alert" className="text-sm text-status-err">

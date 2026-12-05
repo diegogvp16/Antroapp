@@ -153,7 +153,7 @@ export function ReporteCierreNoche({ rep }: { rep: ReporteCierre }) {
         <div className="flex flex-col gap-1 text-sm">
           <FilaMonto etiqueta="Con reserva" valor={formatearCentavos(rep.consumo.con_reserva_centavos)} />
           <FilaMonto
-            etiqueta={`Sin reserva (${plural(rep.walk_ins.cuentas, "walk-in", "walk-ins")}, ${plural(rep.walk_ins.personas, "persona", "personas")})`}
+            etiqueta={`Sin reserva (${plural(rep.walk_ins.cuentas, "cuenta", "cuentas")}, ${plural(rep.walk_ins.personas, "persona", "personas")})`}
             valor={formatearCentavos(rep.consumo.sin_reserva_centavos)}
           />
           <FilaMonto etiqueta="Total en caja" valor={formatearCentavos(rep.consumo.total_centavos)} fuerte />

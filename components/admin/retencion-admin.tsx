@@ -269,8 +269,8 @@ function Plazos() {
         <div className="flex flex-col gap-1">
           <h2 className="text-lg font-semibold">Plazos de conservación</h2>
           <p className="text-sm text-muted-foreground">
-            Vacío = no se borra nunca (así vienen todos). La tarea diaria solo corre con RETENCION_ACTIVA encendida en
-            el servidor. Los plazos reales los decide Diego con el abogado.
+            Vacío = no se borra nunca (así vienen todos). La tarea diaria solo corre si la retención está activada en
+            el servidor. Los plazos reales se definen con el abogado.
           </p>
         </div>
         {error && (

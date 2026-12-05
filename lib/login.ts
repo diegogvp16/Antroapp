@@ -24,7 +24,7 @@ export async function iniciarSesion(email: string, password: string, captchaToke
     if (respuesta.ok && datos.ok && typeof datos.userId === "string") {
       return { ok: true, userId: datos.userId, debeCambiar: datos.debeCambiar === true };
     }
-    return { ok: false, error: datos.error ?? "Email o contraseña incorrectos." };
+    return { ok: false, error: datos.error ?? "Correo o contraseña incorrectos." };
   } catch {
     return { ok: false, error: "No pudimos conectar. Revisa tu internet e intenta de nuevo." };
   }

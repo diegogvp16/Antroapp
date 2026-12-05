@@ -114,7 +114,7 @@ export default function ClientePerfilPage() {
   }
 
   if (checkingSession) {
-    return null;
+    return <p role="status" className="p-6 text-sm text-muted-foreground">Cargando…</p>;
   }
 
   return (
@@ -128,7 +128,7 @@ export default function ClientePerfilPage() {
             type="button"
             variant="outline"
             size="sm"
-            className="h-10 px-3"
+            className="h-11 px-3"
             onClick={handleLogout}
           >
             Cerrar sesión
@@ -138,7 +138,7 @@ export default function ClientePerfilPage() {
         <Card>
           <CardContent className="flex flex-col gap-1 px-6 py-5 text-sm">
             <p className="text-base font-medium">{profile?.nombre}</p>
-            <p className="text-muted-foreground">{email}</p>
+            <p className="break-all text-muted-foreground">{email}</p>
             {profile?.telefono && (
               <p className="text-muted-foreground">{profile.telefono}</p>
             )}
@@ -164,7 +164,7 @@ export default function ClientePerfilPage() {
             <Card key={r.id}>
               <CardHeader>
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0 break-words">
                     <CardTitle>
                       {(r.club_id && clubNombres[r.club_id]) || "Antro"}
                     </CardTitle>
@@ -175,7 +175,7 @@ export default function ClientePerfilPage() {
                       {STATUS_LABEL[r.status]}
                     </Badge>
                     <Badge className={SOURCE_CLASSES[r.source]}>
-                      {r.source === "rp" ? "Vía RP" : "Orgánica"}
+                      {r.source === "rp" ? "Vía RP" : "Directa"}
                     </Badge>
                   </div>
                 </div>
@@ -187,7 +187,7 @@ export default function ClientePerfilPage() {
                 {r.qr_code && (
                   <Link
                     href={`/r/${r.qr_code}`}
-                    className="inline-flex min-h-10 items-center font-medium text-noche-accent underline-offset-4 hover:underline"
+                    className="inline-flex min-h-11 items-center font-medium text-noche-accent underline-offset-4 hover:underline"
                   >
                     Ver boleto →
                   </Link>

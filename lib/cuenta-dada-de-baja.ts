@@ -5,7 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MOTIVO_CUENTA_BAJA, conLimite } from "@/lib/domain/caja-cola";
 
-export const AVISO_CUENTA_DADA_DE_BAJA = "Tu cuenta ha sido desactivada, contacta al antro.";
+export const AVISO_CUENTA_DADA_DE_BAJA = "Tu cuenta está dada de baja. Habla con el antro.";
 
 export async function cerrarSesionDadoDeBaja(
   supabase: SupabaseClient,

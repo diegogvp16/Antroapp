@@ -31,6 +31,18 @@ export function esErrorDeRed(error: ErrorBase | unknown): boolean {
   return /failed to fetch|load failed|networkerror|network request failed|fetch failed|timeout|aborted/i.test(message);
 }
 
+// Texto que mandó una ruta propia (app/api, ya en español y pensado para la
+// persona). Lo que no sea esto (red, JSON roto, excepciones del navegador en
+// inglés) no se muestra tal cual.
+export class ErrorDelServidor extends Error {}
+
+// Mensaje para el catch de un fetch a app/api.
+export function mensajeDeFallo(error: unknown, generico: string): string {
+  if (error instanceof ErrorDelServidor && error.message) return error.message;
+  if (esErrorDeRed(error)) return MENSAJE_SIN_CONEXION;
+  return generico;
+}
+
 export function mensajeParaUsuario(
   error: ErrorBase,
   generico = "No se pudo completar. Intenta de nuevo.",

@@ -58,7 +58,7 @@ export default function RecuperarContrasenaPage() {
           <CardHeader>
             <CardTitle>Revisa tu correo</CardTitle>
             <CardDescription>
-              Si el correo existe, te llegará un link para restablecer tu
+              Si el correo existe, te llegará un enlace para restablecer tu
               contraseña.
             </CardDescription>
           </CardHeader>
@@ -81,13 +81,13 @@ export default function RecuperarContrasenaPage() {
         <CardHeader>
           <CardTitle>Recuperar contraseña</CardTitle>
           <CardDescription>
-            Ingresa tu email y te enviaremos un link para restablecerla.
+            Ingresa tu correo y te enviaremos un enlace para restablecerla.
           </CardDescription>
         </CardHeader>
         <CardContent className="px-6 pb-6">
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Correo</Label>
               <Input
                 id="email"
                 type="email"

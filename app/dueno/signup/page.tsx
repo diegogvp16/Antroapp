@@ -185,7 +185,7 @@ export default function DuenoSignupPage() {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Correo</Label>
               <Input
                 id="email"
                 type="email"
@@ -232,7 +232,7 @@ export default function DuenoSignupPage() {
                     id="club_horario"
                     value={clubHorario}
                     onChange={(e) => setClubHorario(e.target.value)}
-                    placeholder="ej. 10pm - 4am"
+                    placeholder="Ej. 10pm - 4am"
                     required
                   />
                 </div>
@@ -251,7 +251,7 @@ export default function DuenoSignupPage() {
                   href="/dueno/login"
                   className="font-medium underline underline-offset-4"
                 >
-                  Intenta iniciar sesión en su lugar
+                  Mejor inicia sesión
                 </Link>
               </p>
             )}

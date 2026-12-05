@@ -15,6 +15,7 @@ import {
   validarMotivoRechazo,
 } from "@/lib/verificacion";
 import type { Club, VerificacionDocumento } from "@/types";
+import { ErrorDelServidor, mensajeDeFallo } from "@/lib/errores-base";
 
 type ClubPendiente = Pick<Club, "id" | "nombre" | "direccion" | "dueno_id">;
 
@@ -200,7 +201,7 @@ export function VerificacionesPendientes({ onCambio }: VerificacionesPendientesP
           json && typeof json === "object" && "error" in json && typeof json.error === "string"
             ? json.error
             : "No pudimos rechazar este antro. Intenta de nuevo.";
-        throw new Error(mensaje);
+        throw new ErrorDelServidor(mensaje);
       }
       setRechazandoId(null);
       setMotivo("");
@@ -209,10 +210,7 @@ export function VerificacionesPendientes({ onCambio }: VerificacionesPendientesP
       console.error("Error rechazando verificación:", err);
       setErrorPorClub((prev) => ({
         ...prev,
-        [club.id]:
-          err instanceof Error
-            ? err.message
-            : "No pudimos rechazar este antro. Intenta de nuevo.",
+        [club.id]: mensajeDeFallo(err, "No pudimos rechazar este antro. Intenta de nuevo."),
       }));
     } finally {
       setProcesandoId(null);

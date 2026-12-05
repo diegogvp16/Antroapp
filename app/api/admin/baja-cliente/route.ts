@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { clienteServicio, hashesTexto } from "@/lib/supabase/servicio";
-import { registrarError } from "@/lib/log";
+import { registrarError, conPeticion } from "@/lib/log";
 import { tieneContrasenaTemporal } from "@/lib/contrasena-temporal";
 import { bajaClientesActiva, leerSolicitudBaja } from "@/lib/retencion";
 
@@ -21,7 +21,7 @@ import { bajaClientesActiva, leerSolicitudBaja } from "@/lib/retencion";
 // Cuerpo: { correo?, telefono?, referencia?, simular (por defecto true),
 //           conservar_bloqueos? }
 
-export async function POST(request: Request) {
+export const POST = conPeticion(async function post(request: Request) {
   if (!bajaClientesActiva()) return NextResponse.json({ error: "No disponible." }, { status: 404 });
   try {
     const supabase = await createClient();
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
       // Avisos de la función (P0001): se muestran tal cual. Lo demás, genérico.
       if (error.code === "P0001") return NextResponse.json({ error: error.message }, { status: 400 });
       if (error.code === "PGRST202") {
-        return NextResponse.json({ error: "La base todavía no tiene la baja de clientes (falta el SQL 40 de post-junta-6)." }, { status: 503 });
+        return NextResponse.json({ error: "La baja de clientes todavía no está disponible." }, { status: 503 });
       }
       registrarError("baja-cliente: rpc", error);
       return NextResponse.json({ error: "No se pudo completar la baja." }, { status: 500 });
@@ -64,4 +64,4 @@ export async function POST(request: Request) {
     registrarError("baja-cliente: inesperado", err);
     return NextResponse.json({ error: "Error inesperado del servidor." }, { status: 500 });
   }
-}
+});

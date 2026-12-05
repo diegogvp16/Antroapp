@@ -41,13 +41,13 @@ export function entradasZip(b: Uint8Array): Map<string, EntradaZip> {
       break;
     }
   }
-  if (fin < 0) throw new Error("El archivo no es un Excel válido (no se encontró el índice del zip).");
+  if (fin < 0) throw new Error("El archivo no es un Excel válido: vuelve a exportarlo o usa CSV.");
   const total = leerU16(b, fin + 10);
   let p = leerU32(b, fin + 16);
   const salida = new Map<string, EntradaZip>();
   const dec = new TextDecoder("utf-8");
   for (let k = 0; k < total; k++) {
-    if (leerU32(b, p) !== 0x02014b50) throw new Error("El archivo de Excel está dañado (índice del zip).");
+    if (leerU32(b, p) !== 0x02014b50) throw new Error("El archivo de Excel está dañado: vuelve a exportarlo o usa CSV.");
     const metodo = leerU16(b, p + 10);
     const comprimido = leerU32(b, p + 20);
     const largoNombre = leerU16(b, p + 28);
@@ -95,7 +95,7 @@ async function inflar(datos: Uint8Array, max = MAX_DESCOMPRIMIDO): Promise<Uint8
 
 export async function leerParteZip(b: Uint8Array, e: EntradaZip, max = MAX_DESCOMPRIMIDO): Promise<string> {
   const p = e.offsetLocal;
-  if (leerU32(b, p) !== 0x04034b50) throw new Error("El archivo de Excel está dañado (encabezado local).");
+  if (leerU32(b, p) !== 0x04034b50) throw new Error("El archivo de Excel está dañado: vuelve a exportarlo o usa CSV.");
   const inicio = p + 30 + leerU16(b, p + 26) + leerU16(b, p + 28);
   const datos = b.subarray(inicio, inicio + e.comprimido);
   let crudo: Uint8Array;
@@ -292,7 +292,7 @@ export async function leerXlsx(bytes: Uint8Array): Promise<TablaCruda> {
     return e ? leerParteZip(bytes, e) : null;
   };
   const libro = await parte("xl/workbook.xml");
-  if (!libro) throw new Error("El archivo no es un libro de Excel (falta xl/workbook.xml).");
+  if (!libro) throw new Error("El archivo no es un libro de Excel: vuelve a exportarlo o usa CSV.");
   const sistema1904 = new RegExp(`<${P}workbookPr\\b[^>]*date1904\\s*=\\s*"(1|true)"`).test(libro);
   const hojas = [...libro.matchAll(new RegExp(`<${P}sheet\\b([^>]*?)/?>`, "g"))].map((m) => atributos(m[1]));
   const avisos: string[] = [];

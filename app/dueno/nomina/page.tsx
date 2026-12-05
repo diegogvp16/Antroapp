@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { SELECT_CLASSES } from "@/components/caja/accion";
 import { ReporteNomina } from "@/components/nomina/reporte-nomina";
 import { TemaReportesContenedor } from "@/components/tema-reportes";
+import { mensajeParaUsuario } from "@/lib/errores-base";
 
 interface AntroDueno {
   id: string;
@@ -52,7 +53,7 @@ export default function DuenoNominaPage() {
         .eq("dueno_id", user.id)
         .order("nombre", { ascending: true });
       if (clubsRes.error) {
-        setEstado({ tipo: "error", mensaje: clubsRes.error.message });
+        setEstado({ tipo: "error", mensaje: mensajeParaUsuario(clubsRes.error, "No pudimos cargar tus antros. Intenta de nuevo.") });
         return;
       }
       const antros = (clubsRes.data ?? []) as AntroDueno[];

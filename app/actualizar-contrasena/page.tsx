@@ -119,7 +119,7 @@ export default function ActualizarContrasenaPage() {
       if (updateError) {
         console.error("Error actualizando contraseña:", updateError);
         setError(
-          "No pudimos actualizar tu contraseña. El link puede haber expirado — solicita uno nuevo.",
+          "No pudimos actualizar tu contraseña. Puede que el enlace haya vencido: pide uno nuevo.",
         );
         return;
       }
@@ -165,10 +165,10 @@ export default function ActualizarContrasenaPage() {
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-16">
         <Card className="w-full max-w-sm">
           <CardHeader>
-            <CardTitle>Link inválido o expirado</CardTitle>
+            <CardTitle>Enlace inválido o vencido</CardTitle>
             <CardDescription>
-              Este link para restablecer tu contraseña ya no es válido.
-              Solicita uno nuevo.
+              Este enlace para restablecer tu contraseña ya no es válido.
+              Pide uno nuevo.
             </CardDescription>
           </CardHeader>
           <CardContent className="px-6 pb-6">
@@ -176,7 +176,7 @@ export default function ActualizarContrasenaPage() {
               href="/recuperar-contrasena"
               className="text-sm font-medium text-foreground underline underline-offset-4"
             >
-              Solicitar un nuevo link
+              Pedir un enlace nuevo
             </Link>
           </CardContent>
         </Card>

@@ -31,7 +31,7 @@ export default function DuenoLoginPage() {
     setError(null);
 
     if (!email.trim() || !password) {
-      setError("Ingresa tu email y contraseña.");
+      setError("Ingresa tu correo y contraseña.");
       return;
     }
 
@@ -77,12 +77,12 @@ export default function DuenoLoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Acceso Dueño</CardTitle>
-          <CardDescription>Ingresa con tu email y contraseña.</CardDescription>
+          <CardDescription>Ingresa con tu correo y contraseña.</CardDescription>
         </CardHeader>
         <CardContent className="px-6 pb-6">
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Correo</Label>
               <Input
                 id="email"
                 type="email"
