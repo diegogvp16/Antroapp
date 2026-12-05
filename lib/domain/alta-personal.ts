@@ -10,6 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Mismos mensajes que antes de validar con zod: el formulario los muestra tal cual.
 const FALTAN = "Faltan campos requeridos.";
+const MUY_LARGO = "Algún dato es demasiado largo: revisa el correo, la contraseña y el nombre.";
 export const ROL_INVALIDO = "El rol debe ser staff, gerente o RP.";
 const CLUB_INVALIDO = "El antro indicado no existe.";
 
@@ -26,7 +27,11 @@ export type AltaPersonal = { email: string; password: string; nombre: string; ro
 
 export function leerAltaPersonal(crudo: unknown): { ok: true; datos: AltaPersonal } | { ok: false; error: string } {
   const r = esquema.safeParse(crudo);
-  if (!r.success) return { ok: false, error: FALTAN };
+  if (!r.success) {
+    // Si además falta algo, eso va primero.
+    const largo = r.error.issues.every((i) => i.code === "too_big");
+    return { ok: false, error: largo ? MUY_LARGO : FALTAN };
+  }
   const { role, club_id } = r.data;
   if (!(ROLES_CREABLES as readonly string[]).includes(role)) return { ok: false, error: ROL_INVALIDO };
   if (!UUID.test(club_id)) return { ok: false, error: CLUB_INVALIDO };
