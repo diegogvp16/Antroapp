@@ -129,7 +129,7 @@ export default function ClubDetailPage() {
   }, [clubId, checkingSession]);
 
   if (checkingSession) {
-    return null;
+    return <p role="status" className="p-6 text-sm text-muted-foreground">Cargando…</p>;
   }
 
   const detalles = club ? getDetalles(club) : [];
@@ -171,14 +171,14 @@ export default function ClubDetailPage() {
           {photos.length > 0 ? (
             <GaleriaAntro photos={photos} nombre={club.nombre} />
           ) : (
-            <div className="flex h-[26rem] w-full items-center justify-center bg-noche-surface-2 font-display text-[10rem] text-noche-accent/40">
+            <div aria-hidden="true" className="flex h-[26rem] w-full items-center justify-center bg-noche-surface-2 font-display text-[10rem] text-noche-accent/40">
               {club.nombre.charAt(0)}
             </div>
           )}
 
           <div className="flex flex-1 flex-col gap-6 px-5 pb-8 pt-6">
             <div className="flex flex-col gap-2">
-              <h1 className="text-5xl leading-none">{club.nombre}</h1>
+              <h1 className="break-words text-5xl leading-none">{club.nombre}</h1>
               <p className="text-sm text-noche-muted">{club.direccion}</p>
             </div>
 

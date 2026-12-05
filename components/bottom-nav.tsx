@@ -31,7 +31,7 @@ export function BottomNav({ active, onChange }: BottomNavProps) {
               key={id}
               type="button"
               onClick={() => onChange(id)}
-              aria-current={isActive ? "page" : undefined}
+              aria-pressed={isActive}
               className={cn(
                 "flex flex-1 flex-col items-center gap-1 border-t-2 py-2.5 text-xs transition-colors",
                 isActive

@@ -628,12 +628,12 @@ export default function RpPanelPage() {
                         {pagosDiaSemana.map((p) => (
                           <li
                             key={p.id}
-                            className="flex items-center justify-between"
+                            className="flex items-center justify-between gap-2"
                           >
                             <span>
                               {formatFechaConDia(p.fecha)} (día {p.posicion})
                             </span>
-                            <span className="tabular-nums">
+                            <span className="shrink-0 tabular-nums">
                               {formatearPesos(Number(p.monto))} ·{" "}
                               {COMISION_STATUS_LABEL[p.status] ?? p.status}
                             </span>

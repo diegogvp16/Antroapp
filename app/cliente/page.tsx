@@ -68,6 +68,7 @@ export default function ClientePage() {
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
   const [userLocation, setUserLocation] = useState<Coords | null>(null);
   const [busqueda, setBusqueda] = useState("");
 
@@ -150,7 +151,7 @@ export default function ClientePage() {
     }
 
     fetchClubs();
-  }, [checkingSession]);
+  }, [checkingSession, intento]);
 
   useEffect(() => {
     if (checkingSession) return;
@@ -226,7 +227,7 @@ export default function ClientePage() {
           </h1>
           <Link
             href="/cliente/perfil"
-            className="inline-flex min-h-10 items-center whitespace-nowrap rounded-md border border-border px-3 text-sm font-medium text-foreground hover:bg-muted"
+            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-md border border-border px-3 text-sm font-medium text-foreground hover:bg-muted"
           >
             Mi perfil
           </Link>
@@ -244,14 +245,14 @@ export default function ClientePage() {
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscar antro o zona..."
               aria-label="Buscar antro o zona"
-              className="pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
+              className="pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden"
             />
             {hayBusqueda && (
               <button
                 type="button"
                 onClick={() => setBusqueda("")}
                 aria-label="Limpiar búsqueda"
-                className="absolute right-2 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-noche-muted hover:bg-noche-surface-2 hover:text-noche-text"
+                className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-sm text-noche-muted hover:bg-noche-surface-2 hover:text-noche-text"
               >
                 <X className="size-4" />
               </button>
@@ -264,9 +265,18 @@ export default function ClientePage() {
         )}
 
         {error && (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+            <button
+              type="button"
+              onClick={() => setIntento((n) => n + 1)}
+              className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted"
+            >
+              Reintentar
+            </button>
+          </div>
         )}
 
         {!loading && !error && clubs.length === 0 && (
@@ -326,7 +336,7 @@ export default function ClientePage() {
                         {cover && <Badge variant="vip">{cover}</Badge>}
                       </div>
                     )}
-                    <h2 className={`leading-none ${tile.title}`}>
+                    <h2 className={`break-words hyphens-auto leading-none ${tile.title}`}>
                       {club.nombre}
                     </h2>
                     {tile.detail && (

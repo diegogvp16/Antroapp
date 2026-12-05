@@ -584,7 +584,7 @@ export function RevisionRps({ volverHref }: { volverHref: string }) {
     <div className="flex w-full max-w-2xl min-w-0 flex-col gap-5">
       <Link
         href={volverHref}
-        className="inline-flex min-h-10 w-fit items-center text-sm font-medium text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         ← Panel
       </Link>

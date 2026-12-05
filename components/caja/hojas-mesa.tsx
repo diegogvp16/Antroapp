@@ -23,7 +23,7 @@ import {
 } from "@/lib/domain/caja";
 
 const CAMPO =
-  "h-11 w-full rounded-lg border border-caja-control bg-caja-fondo px-3 text-base text-caja-texto placeholder:text-caja-secundario outline-none focus-visible:border-caja-dorado";
+  "h-11 w-full rounded-lg border border-caja-control bg-caja-fondo px-3 text-base text-caja-texto placeholder:text-caja-secundario outline-none focus-visible:border-caja-dorado focus-visible:ring-2 focus-visible:ring-caja-dorado/50";
 const ETIQUETA = "mb-1 block text-xs text-caja-secundario";
 
 // ---------------------------------------------------------------------------
@@ -168,8 +168,9 @@ export function HojaConsumo({
                   key={c.id}
                   type="button"
                   onClick={() => setCuentaId(c.id)}
+                  aria-pressed={cuentaId === c.id}
                   className={cn(
-                    "h-11 rounded-lg border px-3 text-sm",
+                    "h-11 max-w-full truncate rounded-lg border px-3 text-sm",
                     cuentaId === c.id ? "border-caja-dorado text-caja-texto" : "border-caja-control text-caja-secundario",
                   )}
                 >
@@ -259,7 +260,7 @@ export function HojaConsumo({
               </label>
               <Contador etiqueta="Cantidad" minimo={1} valor={cantidadLibre} onCambio={setCantidadLibre} />
             </div>
-            {precio && !montoValido(precioCent) && <p className="text-xs text-destructive">Precio no válido (ej. 1250.50).</p>}
+            {precio && !montoValido(precioCent) && <p role="alert" className="text-xs text-destructive">Precio no válido (ej. 1250.50).</p>}
           </div>
         )}
       </div>
@@ -385,7 +386,7 @@ export function HojaCobro({
             )}
           </div>
         )}
-        {!saldoCambio && cent !== null && cent > saldoBase && <p className="text-xs text-caja-aviso">Es más que el saldo de la mesa.</p>}
+        {!saldoCambio && cent !== null && cent > saldoBase && <p role="status" className="text-xs text-caja-aviso">Es más que el saldo de la mesa.</p>}
         {conPropina && (
           <label>
             <span className={ETIQUETA}>Propina ($, opcional) · va aparte: no cambia el saldo ni la comisión</span>

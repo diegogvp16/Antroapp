@@ -161,7 +161,7 @@ export function Contador({
   etiqueta: string;
 }) {
   return (
-    <div className="flex items-center gap-1" aria-label={etiqueta}>
+    <div role="group" className="flex items-center gap-1" aria-label={etiqueta}>
       <button
         type="button"
         onClick={() => onCambio(Math.max(minimo, valor - 1))}

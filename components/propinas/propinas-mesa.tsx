@@ -17,7 +17,7 @@ import { formatearCentavos, horaCorta, montoValido, pesosACentavos, type MesaCue
 import { COLUMNAS_PROPINA, type CajaPropina } from "@/lib/domain/propinas";
 
 const CAMPO =
-  "h-11 w-full rounded-lg border border-caja-control bg-caja-fondo px-3 text-base text-caja-texto placeholder:text-caja-secundario outline-none focus-visible:border-caja-dorado";
+  "h-11 w-full rounded-lg border border-caja-control bg-caja-fondo px-3 text-base text-caja-texto placeholder:text-caja-secundario outline-none focus-visible:border-caja-dorado focus-visible:ring-2 focus-visible:ring-caja-dorado/50";
 const ETIQUETA = "mb-1 block text-xs text-caja-secundario";
 const METODO: Record<MetodoPago, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", otro: "Otro" };
 const CADA_MS = 15_000;

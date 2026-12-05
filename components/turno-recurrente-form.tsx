@@ -199,9 +199,9 @@ export function TurnoRecurrenteForm({
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label>Días de la semana</Label>
+            <span className="text-sm font-medium" aria-hidden="true">Días de la semana</span>
             <div
-              className="flex gap-1.5"
+              className="grid grid-cols-7 gap-1"
               role="group"
               aria-label="Días de la semana"
             >
@@ -213,7 +213,7 @@ export function TurnoRecurrenteForm({
                   aria-pressed={weekdays.includes(d.value)}
                   aria-label={d.nombre}
                   className={cn(
-                    "flex size-8 items-center justify-center rounded-md border text-xs font-semibold transition-colors",
+                    "flex h-11 w-full items-center justify-center rounded-md border text-xs font-semibold transition-colors",
                     weekdays.includes(d.value)
                       ? "border-transparent bg-primary text-primary-foreground"
                       : "border-input text-muted-foreground hover:bg-muted",
@@ -269,7 +269,7 @@ export function TurnoRecurrenteForm({
                   type="button"
                   onClick={() => removePendingDate(fecha)}
                   aria-label={`Quitar ${fecha}`}
-                  className="font-semibold text-muted-foreground hover:text-foreground"
+                  className="-my-2 -mr-2 inline-flex size-11 items-center justify-center font-semibold text-muted-foreground hover:text-foreground"
                 >
                   ×
                 </button>

@@ -285,7 +285,7 @@ export function PantallaExportar({ volver }: { volver?: string }) {
         <Card>
           <CardContent className="flex flex-col gap-3">
             <p className="text-sm">Descargar reportes es para gerentes y dueños.</p>
-            <Link href={sesion.panel} className="inline-flex min-h-10 w-fit items-center text-sm font-medium underline underline-offset-4">
+            <Link href={sesion.panel} className="inline-flex min-h-11 w-fit items-center text-sm font-medium underline underline-offset-4">
               Ir a tu panel
             </Link>
           </CardContent>
@@ -313,7 +313,7 @@ export function PantallaExportar({ volver }: { volver?: string }) {
     <Contenedor>
       <Link
         href={volver ?? VOLVER[sesion.rol]}
-        className="inline-flex min-h-10 w-fit items-center text-sm font-medium text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         ← Volver
       </Link>

@@ -240,7 +240,7 @@ function ReservarPage() {
   }
 
   if (checkingAccess) {
-    return null;
+    return <p role="status" className="p-6 text-sm text-muted-foreground">Cargando…</p>;
   }
 
   if (!clubId) {
@@ -438,7 +438,7 @@ function ReservarPage() {
                 ¿Ya tienes cuenta?{" "}
                 <Link
                   href="/cliente/login"
-                  className="inline-flex min-h-10 items-center font-medium underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
                 >
                   Inicia sesión para ver tu historial
                 </Link>

@@ -61,7 +61,7 @@ export function GaleriaAntro({ photos, nombre }: GaleriaAntroProps) {
             disabled={index === 0}
             aria-label="Foto anterior"
             className={cn(
-              "absolute left-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-sm",
+              "absolute left-3 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-sm",
               "border border-noche-accent/45 bg-noche-bg/70 text-noche-accent backdrop-blur",
               "transition-opacity hover:bg-noche-bg/85 disabled:pointer-events-none disabled:opacity-0",
             )}
@@ -74,7 +74,7 @@ export function GaleriaAntro({ photos, nombre }: GaleriaAntroProps) {
             disabled={index === total - 1}
             aria-label="Foto siguiente"
             className={cn(
-              "absolute right-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-sm",
+              "absolute right-3 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-sm",
               "border border-noche-accent/45 bg-noche-bg/70 text-noche-accent backdrop-blur",
               "transition-opacity hover:bg-noche-bg/85 disabled:pointer-events-none disabled:opacity-0",
             )}
@@ -92,7 +92,7 @@ export function GaleriaAntro({ photos, nombre }: GaleriaAntroProps) {
                 onClick={() => irA(i)}
                 aria-label={`Ir a la foto ${i + 1}`}
                 aria-current={i === index ? "true" : undefined}
-                className="group flex size-10 items-center justify-center"
+                className="group flex size-11 items-center justify-center"
               >
                 <span
                   className={cn(

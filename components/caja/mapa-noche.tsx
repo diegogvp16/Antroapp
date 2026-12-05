@@ -89,7 +89,7 @@ export const MapaNoche = memo(function MapaNoche({
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
           placeholder="Buscar mesa, cliente o RP"
-          className="h-11 w-full rounded-lg border border-caja-control bg-caja-superficie pl-9 pr-3 text-base text-caja-texto placeholder:text-caja-secundario outline-none focus-visible:border-caja-dorado"
+          className="h-11 w-full rounded-lg border border-caja-control bg-caja-superficie pl-9 pr-3 text-base text-caja-texto placeholder:text-caja-secundario outline-none focus-visible:border-caja-dorado focus-visible:ring-2 focus-visible:ring-caja-dorado/50"
         />
       </label>
 

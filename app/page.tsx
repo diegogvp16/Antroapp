@@ -44,7 +44,7 @@ export default function Home() {
 
         <Link
           href="/acceso-negocios"
-          className="mx-auto pt-8 text-xs text-noche-muted underline underline-offset-4"
+          className="mx-auto mt-6 inline-flex min-h-11 items-center text-xs text-noche-muted underline underline-offset-4"
         >
           ¿Eres RP o tienes un antro? Accede aquí
         </Link>

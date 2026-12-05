@@ -175,6 +175,10 @@
   --border: var(--control-line);
   --input: #cfcfcb;
   --ring: var(--control-text);
+  /* Estados más oscuros que los de :root: las insignias (texto de 12 px sobre
+     su tinte al 12 %) pasan de ~4.3:1 a ~5.9:1 de contraste. */
+  --status-ok: #166534;
+  --status-warn: #92400e;
   --radius: 0.3125rem;
   background-color: var(--control-bg);
   color: var(--control-text);
@@ -182,6 +186,13 @@
 
 body:has(.theme-control) {
   background-color: var(--control-bg);
+}
+
+/* Borde de los campos con 3:1 contra el fondo (WCAG 1.4.11). Solo el borde:
+   --input también es el fondo de los campos deshabilitados. Con foco o con
+   error manda el borde de esos estados. */
+.theme-control :is([data-slot="input"], [data-slot="textarea"], select):not(:focus-visible):not([aria-invalid="true"]) {
+  border-color: #949490;
 }
 
 /*
@@ -257,6 +268,15 @@ body:has(.theme-noche) {
   border-radius: var(--radius-lg);
   background-color: rgb(242 239 233 / 0.05);
   color-scheme: dark;
+}
+
+/* Mismo criterio en el tema noche: borde de los campos a 3:1 y anillo de foco
+   de oro sólido (al 50 % quedaba en 2.8:1 sobre el negro). */
+.theme-noche :is([data-slot="input"], [data-slot="textarea"], select):not(:focus-visible):not([aria-invalid="true"]) {
+  border-color: rgb(242 239 233 / 0.4);
+}
+.theme-noche :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"]):focus-visible {
+  --tw-ring-color: var(--noche-accent);
 }
 
 .theme-noche label {
