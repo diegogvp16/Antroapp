@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { clienteServicio, hashTexto, hashesTexto, ipDe } from "@/lib/supabase/servicio";
-import { conPeticion, idPeticion, registrarError } from "@/lib/log";
+import { conPeticion, idPeticion, peticionEnCurso, registrarError } from "@/lib/log";
 import { revisarPicoErrores } from "@/lib/alertas";
 import { rutaSinParametros, sinDatosPersonales } from "@/lib/domain/sanitizar";
 import { contextoDelNavegador, contextoDelServidor } from "@/lib/domain/contexto-error";
@@ -56,7 +56,7 @@ export const POST = conPeticion(async function post(request: Request) {
       entorno: process.env.VERCEL_ENV ?? null,
       rol: perfil?.role ?? null,
       clubId: perfil?.club_id ?? null,
-      peticion: idPeticion(request),
+      peticion: peticionEnCurso() ?? idPeticion(request),
     }),
   };
 

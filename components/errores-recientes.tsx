@@ -37,19 +37,24 @@ export function ErroresRecientes() {
   async function cargar() {
     setCargando(true);
     setFallo(null);
-    const leer = (columnas: string) => createClient()
+    // «*» y no una lista con contexto: la columna existe solo con
+    // sql/post-junta-7/10 aplicado, y pedirla sin que exista da un 400 en cada
+    // carga. Lo demás se tira aquí mismo; solo se guardan los campos de ErrorApp.
+    const { data, error } = await createClient()
       .from("app_errores")
-      .select(columnas)
+      .select("*")
       .gte("creado_en", new Date(Date.now() - 7 * DIA_MS).toISOString())
       .order("creado_en", { ascending: false })
       .limit(500);
-    let { data, error } = await leer("id, creado_en, ruta, mensaje, contexto");
-    // Sin la columna contexto (sql/post-junta-7/10 aún no aplicado), como antes.
-    if (error?.code === "42703") ({ data, error } = await leer("id, creado_en, ruta, mensaje"));
     if (error) setFallo(mensajeParaUsuario(error, "No pudimos cargar los errores."));
-    // SAFETY: las columnas se eligen en tiempo de ejecución (con o sin contexto), así que
-    // supabase-js no puede inferir el tipo; son las de ErrorApp (contexto es opcional).
-    else setErrores((data ?? []) as unknown as ErrorApp[]);
+    else setErrores((data ?? []).map((fila: Record<string, unknown>) => ({
+      id: Number(fila.id),
+      creado_en: String(fila.creado_en),
+      ruta: typeof fila.ruta === "string" ? fila.ruta : null,
+      mensaje: String(fila.mensaje ?? ""),
+      // SAFETY: describirContexto revisa cada campo antes de mostrarlo.
+      contexto: (fila.contexto ?? null) as ContextoError | null,
+    })));
     setCargando(false);
   }
 
@@ -102,7 +107,7 @@ export function ErroresRecientes() {
                 <p className="text-xs text-muted-foreground">
                   Último: {formatearFechaLarga(g.ultimo)}, {horaMx.format(new Date(g.ultimo))}
                   {g.ruta ? ` · ${g.ruta}` : ""}
-                  {g.contexto ? ` · ${g.contexto}` : ""}
+                  {g.contexto ? ` · la última: ${g.contexto}` : ""}
                 </p>
               </div>
             ))}

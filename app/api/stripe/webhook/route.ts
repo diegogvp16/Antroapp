@@ -41,7 +41,7 @@ export const POST = conPeticion(async function post(request: Request) {
     if (resultado === "ocupado") return NextResponse.json({ resultado }, { status: 503 });
     return NextResponse.json({ recibido: true, resultado });
   } catch (e) {
-    registrarAviso("stripe-webhook: no se aplicó", { tipo: evento.type, evento: evento.id, mensaje: e instanceof Error ? sinDatosPersonales(e.message.slice(0, 200)) : "error" });
+    registrarAviso("stripe-webhook: no se aplicó", { tipo: evento.type, evento: evento.id, mensaje: e instanceof Error ? sinDatosPersonales(e.message).slice(0, 200) : "error" });
     return NextResponse.json({ error: "No se pudo procesar." }, { status: 500 });
   }
 });

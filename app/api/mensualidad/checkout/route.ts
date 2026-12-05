@@ -64,7 +64,7 @@ export const POST = conPeticion(async function post(request: Request) {
     if (!sesion.url) throw new Error("sin url");
     return NextResponse.json({ url: sesion.url });
   } catch (e) {
-    registrarAviso("mensualidad-checkout: Stripe", { mensaje: e instanceof Error ? sinDatosPersonales(e.message.slice(0, 120)) : "error" });
+    registrarAviso("mensualidad-checkout: Stripe", { mensaje: e instanceof Error ? sinDatosPersonales(e.message).slice(0, 120) : "error" });
     return NextResponse.json({ error: "No pudimos abrir el pago. Intenta de nuevo en unos minutos." }, { status: 502 });
   }
 });

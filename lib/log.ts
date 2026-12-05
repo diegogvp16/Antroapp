@@ -43,3 +43,9 @@ export function registrarError(etiqueta: string, error: unknown): void {
 export function registrarAviso(etiqueta: string, datos: Record<string, Dato> = {}): void {
   console.error(etiqueta, { peticion: peticionActual.getStore() ?? null, ...datos });
 }
+
+// Id de la petición en curso (el mismo que sale en los registros), o null
+// fuera de una ruta envuelta con conPeticion().
+export function peticionEnCurso(): string | null {
+  return peticionActual.getStore() ?? null;
+}
