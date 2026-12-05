@@ -16,12 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { Profile, Reservation } from "@/types";
-
-const STATUS_LABEL: Record<Reservation["status"], string> = {
-  pendiente: "Pendiente",
-  confirmada: "Confirmada",
-  usada: "Usada",
-};
+import { ETIQUETA_ESTADO_RESERVA } from "@/lib/domain/estado-reserva";
 
 const STATUS_CLASSES: Record<Reservation["status"], string> = {
   pendiente: "border-noche-accent/40 bg-noche-accent/15 text-noche-accent",
@@ -172,7 +167,7 @@ export default function ClientePerfilPage() {
                   </div>
                   <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
                     <Badge className={STATUS_CLASSES[r.status]}>
-                      {STATUS_LABEL[r.status]}
+                      {ETIQUETA_ESTADO_RESERVA[r.status]}
                     </Badge>
                     <Badge className={SOURCE_CLASSES[r.source]}>
                       {r.source === "rp" ? "Vía RP" : "Directa"}

@@ -45,6 +45,7 @@ import { EscanerRespaldo } from "@/components/puerta/escaner-respaldo";
 import { RespaldoPuertaPanel } from "@/components/puerta/respaldo-panel";
 import { borrarCopias, contarEntradasPendientes } from "@/lib/puerta-respaldo";
 import { EnlaceRevisionRps } from "@/components/fraude/enlace-revision-rps";
+import { ETIQUETA_ESTADO_RESERVA } from "@/lib/domain/estado-reserva";
 
 type RPListItem = Pick<Profile, "id" | "nombre" | "activo">;
 
@@ -134,12 +135,6 @@ type AttendanceScanState =
   | { status: "already-marked"; rp: { id: string; nombre: string }; scannedAt: string }
   | { status: "success"; nombre: string; scannedAt: string; avisoPago: string | null }
   | { status: "lookup-error" };
-
-const STATUS_LABEL: Record<Reservation["status"], string> = {
-  pendiente: "Pendiente",
-  confirmada: "Confirmada",
-  usada: "Usada",
-};
 
 const STATUS_CLASSES: Record<Reservation["status"], string> = {
   pendiente:
@@ -1697,7 +1692,7 @@ export default function StaffPanelPage() {
                   </div>
                   <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
                     <Badge className={STATUS_CLASSES[r.status]}>
-                      {STATUS_LABEL[r.status]}
+                      {ETIQUETA_ESTADO_RESERVA[r.status]}
                     </Badge>
                     {/* Escaneada pero sin "Confirmar entrada" todavía. */}
                     {r.status !== "usada" && r.puerta_estado === "en_puerta" && (

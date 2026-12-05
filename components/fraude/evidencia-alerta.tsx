@@ -5,6 +5,7 @@
 import { formatearCentavos } from "@/lib/domain/caja";
 import { etiquetaNoche } from "@/lib/fechas";
 import type { ReglaFraude } from "@/lib/domain/fraude";
+import { ETIQUETA_ESTADO_RESERVA } from "@/lib/domain/estado-reserva";
 
 type Ev = Record<string, unknown>;
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
@@ -20,7 +21,7 @@ export function formatoFechaHora(zona: string) {
   return (instante: unknown) => (typeof instante === "string" ? f.format(new Date(instante)) : "—");
 }
 
-const ESTADO_RESERVA: Record<string, string> = { pendiente: "Pendiente", confirmada: "Confirmada", usada: "Usada" };
+const ESTADO_RESERVA: Record<string, string> = ETIQUETA_ESTADO_RESERVA;
 
 function Fila({ izquierda, derecha }: { izquierda: React.ReactNode; derecha: React.ReactNode }) {
   return (

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { textoCover } from "@/lib/cover";
 import { OPCIONES_VISIBILIDAD, describirRegla } from "@/lib/domain/config-rp";
+import { pesos } from "@/lib/domain/config-grupo";
 import { ETIQUETA_ROL, NO_SE_COPIA_CLON, PERMISOS_CAJA_ALTA, ROLES_PERSONAL, ZONAS_MEXICO, esquemaRp } from "@/lib/domain/alta-club";
 import { aEntrada, PASO, type Borrador } from "./estado";
 import type { GrupoExistente } from "./paso-grupo";
@@ -45,8 +46,6 @@ export function PasoResumen({
   const e = aEntrada(b);
   const p = e.politicas;
   const rp = esquemaRp.safeParse(e.rp);
-  const pesos = (c: number) =>
-    new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: c % 100 === 0 ? 0 : 2 }).format(c / 100);
   const pago = !rp.success
     ? "Falta completar"
     : rp.data.modo_pago === "reserva" && rp.data.regla
