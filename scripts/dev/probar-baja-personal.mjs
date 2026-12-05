@@ -108,7 +108,7 @@ try {
   const crearRp = await fetch(BASE + "/api/admin/create-staff", { method: "POST", headers: { "content-type": "application/json", cookie: webA.galletas }, body: JSON.stringify({ email: `baja_x_${sufijo}@example.com`, password: PASS, nombre: "X", role: "rp", club_id: CLUB }) });
   revisar(crearRp.status === 401 || crearRp.status === 403, `con su cookie vieja no crea RPs (${crearRp.status})`);
   const loginA = await login(ids.staffA.email, PASS);
-  revisar(loginA.status === 403 && /desactivada/.test(loginA.cuerpo.error ?? ""), "ya no puede iniciar sesión (403 con aviso)");
+  revisar(loginA.status === 403 && /dada de baja/.test(loginA.cuerpo.error ?? ""), "ya no puede iniciar sesión (403 con aviso)");
 
   // ---------- Dueño y admin ----------
   revisar(!(await cambiar(dueno, "gerente2", false, "Cambio de turno")).error, "el dueño da de baja a un gerente");

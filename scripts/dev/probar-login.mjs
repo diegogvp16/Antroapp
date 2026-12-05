@@ -112,7 +112,7 @@ try {
   revisar(/^(Tu cuenta está desactivada|Solo para RPs)$/.test(cuota.error?.message ?? ""), "rp_progreso_cuota rechaza al RP dado de baja");
 
   const rp = await login(correos.rp, PASS, ipB);
-  revisar(rp.status === 403 && /desactivada/.test(rp.cuerpo.error ?? ""), "RP inactivo con contraseña buena → 403");
+  revisar(rp.status === 403 && /dada de baja/.test(rp.cuerpo.error ?? ""), "RP inactivo con contraseña buena → 403");
 } catch (e) {
   fallan++;
   console.log("FALLA  " + e.message);

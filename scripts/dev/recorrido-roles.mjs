@@ -1,8 +1,8 @@
-// Recorrido de los 6 roles a 390 px contra el servidor local de dev
+// Recorrido de los 6 roles a 390 px (o 360 con --ancho=360) contra el servidor local de dev
 // (node scripts/dev/servidor-dev.mjs) y la base antroapp-dev.
 //
 //   PLAYWRIGHT_DESDE=<carpeta con node_modules/playwright> \
-//     node scripts/dev/recorrido-roles.mjs [http://localhost:3001]
+//     node scripts/dev/recorrido-roles.mjs [http://localhost:3001] [--ancho=360]
 //
 // Por cada pantalla revisa: carga sin error de la app, sin scroll
 // horizontal, sin errores de consola ni respuestas 4xx/5xx, y guarda una
@@ -38,6 +38,9 @@ const BASE = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "http://l
 // también las pantallas que solo existen con bandera.
 const BANDERAS = process.argv.includes("--banderas");
 const SHOTS = path.join(RAIZ, "screenshots-recorrido-roles") + path.sep;
+// --ancho=360: el caso apretado (360×740); sin él, 390×844.
+const ANCHO = Number(process.argv.find((a) => a.startsWith("--ancho="))?.split("=")[1] ?? 390);
+const ALTO = ANCHO <= 360 ? 740 : 844;
 mkdirSync(SHOTS, { recursive: true });
 const cred = JSON.parse(readFileSync(path.join(RAIZ, "backups/dev-credenciales.json"), "utf8"));
 const CLUB = cred.clubs.demo;
@@ -66,7 +69,7 @@ function nota(texto, ok, detalle = "") {
 const navegador = await chromium.launch();
 try {
   for (const [rol, email, pantallas, destino] of ROLES) {
-    const ctx = await navegador.newContext({ viewport: { width: 390, height: 844 } });
+    const ctx = await navegador.newContext({ viewport: { width: ANCHO, height: ALTO } });
     const p = await ctx.newPage();
     let errores = [];
     p.on("pageerror", (e) => errores.push(e.message.slice(0, 140)));
@@ -98,10 +101,10 @@ try {
       const texto = await p.locator("body").innerText();
       const ancho = await p.evaluate(() => document.documentElement.scrollWidth);
       const caida = /Application error|Algo salió mal|Unhandled Runtime Error/.test(texto);
-      const archivo = `${rol}-${nombre.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "inicio"}.png`;
+      const archivo = `${ANCHO}-${rol}-${nombre.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "inicio"}.png`;
       await p.screenshot({ path: SHOTS + archivo, fullPage: true });
-      const ok = !caida && ancho <= 390 && errores.length === 0;
-      nota(`${rol} ${nombre}`, ok, [caida && "pantalla de error", ancho > 390 && `scroll horizontal ${ancho}px`, ...errores].filter(Boolean).join(" | "));
+      const ok = !caida && ancho <= ANCHO && errores.length === 0;
+      nota(`${rol} ${nombre}`, ok, [caida && "pantalla de error", ancho > ANCHO && `scroll horizontal ${ancho}px`, ...errores].filter(Boolean).join(" | "));
       errores = [];
     };
 

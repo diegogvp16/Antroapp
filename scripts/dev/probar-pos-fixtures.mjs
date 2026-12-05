@@ -199,8 +199,8 @@ const CASOS = [
   { archivo: "r11-excel-viejo.xls", lectura: /no se puede leer: usa CSV o Excel \.xlsx \(un \.xls viejo: ábrelo y guárdalo como \.xlsx\)/ },
   { archivo: "r12-csv-renombrado.xlsx", lectura: /no se puede leer: usa CSV o Excel \.xlsx/ },
   { archivo: "r13-xlsx-danado.xlsx", lectura: /^El archivo de Excel está dañado/ },
-  { archivo: "r14-xlsx-truncado.xlsx", lectura: /no es un Excel válido \(no se encontró el índice del zip\)/ },
-  { archivo: "r15-zip-no-excel.xlsx", lectura: /no es un libro de Excel \(falta xl\/workbook\.xml\)/ },
+  { archivo: "r14-xlsx-truncado.xlsx", lectura: /^El archivo no es un Excel válido: vuelve a exportarlo o usa CSV\.$/ },
+  { archivo: "r15-zip-no-excel.xlsx", lectura: /^El archivo no es un libro de Excel: vuelve a exportarlo o usa CSV\.$/ },
   { archivo: "r16-xlsx-solo-encabezados.xlsx", lectura: /^El archivo solo trae encabezados, sin ventas\.$/ },
   // ---------------------------------------------- rechazos del mapeo ----
   { archivo: "r04-sin-columna-total.csv", faltan: ["Total (o precio unitario)"], erroresTodas: /^falta el total$/ },
