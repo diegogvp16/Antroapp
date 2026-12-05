@@ -3,8 +3,9 @@
 // para pegar. Solo lee la base (nunca escribe en ella).
 //
 //   node scripts/pase-reversa.mjs --pase=2                  # detecta en producción qué quedó aplicado
-//   node scripts/pase-reversa.mjs --pase=2 --fallo=B6       # «falló el bloque B6»: revierte B5 … B1
-//   node scripts/pase-reversa.mjs --pase=2 --fallo=Q12      # «falló el paso Q12» (pase por pasos)
+//   node scripts/pase-reversa.mjs --pase=2 --fallo=B6 --con-fase2   # «falló el bloque B6»: revierte B5 … B1
+//   node scripts/pase-reversa.mjs --pase=2 --fallo=Q12 --sin-fase2  # «falló el paso Q12» (pase por pasos)
+//     (con --fallo, en los pases 2 y 3 hay que decir --con-fase2 o --sin-fase2)
 //   node scripts/pase-reversa.mjs --pase=2 --escribir       # además copia los archivos numerados a backups/
 //   node scripts/pase-reversa.mjs --pase=2 --origen=dev     # detecta en antroapp-dev (ensayos)
 //
@@ -44,7 +45,10 @@ function rollbackDePaso(p) {
 // Plan: lista de { tipo: "sql"|"codigo", archivo, unidad, tablas, nota }.
 export function planDesdeEstados(pase, bloques, esperado) {
   const plan = [];
-  const merge = PASES[pase].bloques.findIndex((b) => b.despuesDelMerge);
+  // El índice del merge se busca por id en la lista que llega (con o sin los
+  // bloques de fase 2), no en la definición: si no, sin fase 2 se corre uno.
+  const idMerge = PASES[pase].bloques.find((b) => b.despuesDelMerge)?.id;
+  const merge = idMerge ? bloques.findIndex((b) => b.id === idMerge) : -1;
   const codigo = { tipo: "codigo", unidad: "código", nota: "SOLO si ya se hizo el merge: Vercel → Deployments → el deploy anterior → Instant Rollback. El SQL de antes del merge es compatible con el código anterior." };
   // El merge se hace con el bloque anterior COMPLETO: si quedó a medias, no hubo merge.
   const completo = (i) => bloques[i]?.estado === "aplicado";
@@ -54,7 +58,7 @@ export function planDesdeEstados(pase, bloques, esperado) {
     const b = bloques[i];
     // Pase 2: el merge va entre el B8 y el B9. Con el B8 aplicado, el código
     // nuevo pudo haberse publicado: se revierte antes del SQL de antes del merge.
-    if (i === merge - 1 && (completo(i) || bloques.slice(merge).some((x) => x.estado !== "falta"))) plan.push(codigo);
+    if (i === merge - 1 && (completo(i) || bloques.slice(merge).some((x) => x.estado !== "falta" && x.estado !== "no_va"))) plan.push(codigo);
     if (b.estado === "aplicado") {
       plan.push({ tipo: "sql", unidad: b.id, archivo: archivoBloque(pase, b, true), tablas: b.pasos.flatMap((c) => tablasNuevas(esperado, pase, c)) });
     } else if (b.estado === "a_medias") {
@@ -73,19 +77,23 @@ export function planDesdeEstados(pase, bloques, esperado) {
 }
 
 // Estados supuestos a partir de «falló X»: lo anterior aplicado, X y lo demás no.
+// Sin fase 2, sus bloques quedan «no_va» (como los marca la detección).
 export function estadosPorFallo(pase, fallo, { fase2 = true } = {}) {
   const P = PASES[pase];
   const bloques = P.bloques.filter((b) => fase2 || b.opcional !== "fase2");
+  const noVa = P.bloques.filter((b) => !fase2 && b.opcional === "fase2").map((b) => ({ ...b, estado: "no_va", pasosEstado: [] }));
   const iBloque = bloques.findIndex((b) => b.id === fallo);
   const orden = bloques.flatMap((b) => b.pasos);
   const iPaso = orden.indexOf(fallo);
   if (iBloque === -1 && iPaso === -1) throw new Error(`--fallo=${fallo}: no es un bloque ni un paso del ${P.nombre}`);
-  return bloques.map((b, i) => {
+  const estados = bloques.map((b, i) => {
     if (iBloque !== -1) return { ...b, estado: i < iBloque ? "aplicado" : "falta", pasosEstado: [] };
     const pasosEstado = b.pasos.map((c) => ({ clave: c, estado: orden.indexOf(c) < iPaso ? "aplicado" : "falta" }));
     const n = pasosEstado.filter((e) => e.estado === "aplicado").length;
     return { ...b, estado: n === 0 ? "falta" : n === b.pasos.length ? "aplicado" : "a_medias", pasosEstado };
   });
+  // En el orden de la definición, con los de fase 2 como «no_va» si no van.
+  return P.bloques.map((b) => estados.find((x) => x.id === b.id) ?? noVa.find((x) => x.id === b.id));
 }
 
 export async function detectar(pase, origen = "prod") {
@@ -109,6 +117,9 @@ async function main() {
   const fallo = args.find((a) => a.startsWith("--fallo="))?.slice(8);
   const origen = args.find((a) => a.startsWith("--origen="))?.slice(9) ?? "prod";
   const sinFase2 = args.includes("--sin-fase2");
+  const conFase2 = args.includes("--con-fase2");
+  if (fallo && PASES[pase]?.bloques.some((b) => b.opcional === "fase2") && sinFase2 === conFase2)
+    throw new Error("Con --fallo, di si el pase llevó la fase 2: --con-fase2 o --sin-fase2 (si no, el plan revierte bloques que no se pegaron).");
   if (!PASES[pase]) throw new Error("--pase=2|3|4");
   let bloques, esperado;
   if (fallo) {

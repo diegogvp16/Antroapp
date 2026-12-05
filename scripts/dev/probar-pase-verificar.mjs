@@ -24,7 +24,7 @@ import { PASES, cadenaCompleta, pasosDe } from "../pases/definicion.mjs";
 import { huellasCatalogo } from "../pases/huellas.mjs";
 import { sinTransaccion } from "../pases/consolidar.mjs";
 import { ESPERADO, evaluar, estadoBloques } from "../pase-verificar.mjs";
-import { planDesdeEstados } from "../pase-reversa.mjs";
+import { planDesdeEstados, estadosPorFallo } from "../pase-reversa.mjs";
 import { leerSql, seg } from "./pases-util.mjs";
 
 const esperado = JSON.parse(readFileSync(ESPERADO, "utf8"));
@@ -32,6 +32,19 @@ const t0 = performance.now();
 let fallas = 0, total = 0;
 const ok = (cond, texto) => { total++; if (!cond) fallas++; console.log(`${cond ? "OK   " : "FALLA"} ${texto}`); return cond; };
 const texto = (rel) => sinTransaccion(leerSql(rel), rel);
+
+// Planes de --fallo con y sin fase 2 (puros, sin base). Sin fase 2 el merge
+// no debe correrse de bloque ni revertirse el B3 / C4 que no se pegó.
+const planFallo = (pase, fallo, fase2) => planDesdeEstados(pase, estadosPorFallo(pase, fallo, { fase2 }), esperado)
+  .map((x) => (x.tipo === "codigo" ? "[CODIGO]" : x.unidad)).join(" ");
+for (const [pase, fallo, fase2, plan] of [
+  [2, "B9", true, "[CODIGO] B8 B7 B6 B5 B4 B3 B2 B1"],
+  [2, "B9", false, "[CODIGO] B8 B7 B6 B5 B4 B2 B1"],
+  [2, "R1", false, "[CODIGO] B8 B7 B6 B5 B4 B2 B1"],
+  [2, "B8", false, "B7 B6 B5 B4 B2 B1"],
+  [3, "C5", false, "C3 C2 C1"],
+  [3, "C5", true, "C4 C3 C2 C1"],
+]) ok(planFallo(pase, fallo, fase2) === plan, `0. --fallo=${fallo} ${fase2 ? "con" : "sin"} fase 2 → ${plan}`);
 
 const db = await conectarDevEscritura();
 const aplicar = async (p) => { await db.q(texto(p.archivo)); await db.q("reset role"); };

@@ -114,7 +114,8 @@ completo, porque el merge va después. Para cada rollback, dice qué tablas
 borra con sus datos: exportarlas antes si ya se usaron. Con `--escribir`
 copia los archivos numerados en `backups/reversa-pase2-<hora>/` (fuera de
 Git). Sin leer la base: `--fallo=B6` («falló el B6») o `--fallo=Q12` (pase por
-pasos).
+pasos), siempre con `--con-fase2` o `--sin-fase2` según se haya pegado el B3
+(sin decirlo, el script no arma el plan: revertiría un B3 que no se pegó).
 
 Orden completo (falla el B9, con el merge hecho):
 

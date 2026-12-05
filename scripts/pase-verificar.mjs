@@ -97,6 +97,7 @@ export function estadoBloques(resultado, pase) {
     const medibles = es.filter((e) => e.estado !== "sin_medida");
     let estado;
     if (!es.length) estado = "no_va"; // pasos opcionales fuera de la variante elegida
+    else if (!medibles.length) estado = "sin_medida"; // nada que medir: no se da por aplicado
     else if (medibles.every((e) => e.estado === "aplicado")) estado = "aplicado";
     else if (medibles.every((e) => e.estado === "falta")) estado = "falta";
     else estado = "a_medias";
